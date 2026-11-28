@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CircleCheck, MessagesSquare, RotateCcw } from "lucide-react";
 import { DashboardDetails, MetricHeading } from "./dashboard-details";
 import "./web3-bento.css";
 
@@ -21,7 +21,8 @@ interface DashboardProps {
   approved: number;
   planned: number;
   pendingContents: number;
-  attentionBreakdown: string[];
+  attentionBreakdown: { key:string; label:string; count:number }[];
+  queues: { label:string; count:number | null; href:string }[];
 }
 
 // Midpoint Bézier segments from the reference keep the curve within adjacent data points.
@@ -95,8 +96,12 @@ export function Web3Bento(p: DashboardProps) {
         })}
       </div><div className="delta-bento-axis"><span>01</span><span>Aprovações por dia</span><span>{p.days.length}</span></div>
     </section>
+    <nav className="delta-queues" aria-label="Situação atual dos conteúdos">{p.queues.map((q,index) => {
+      const Icon = [MessagesSquare, RotateCcw, CircleCheck, CalendarDays][index];
+      return <Link key={q.href} href={q.href}><Icon size={18}/><span>{q.label}<strong>{q.count ?? "—"}</strong></span><ArrowUpRight size={14}/></Link>;
+    })}</nav>
     <section className="delta-bento-clients"><MetricHeading detail={`${p.clients.filter(c => c.planned > 0).length} clientes com posts planejados em ${p.month.toLowerCase()}. A carteira destaca os maiores volumes do mês.`}>Carteira de clientes</MetricHeading>
-      <div className="delta-bento-stack">{p.clients.length === 0 && <small>Nenhum cliente com produção no período.</small>}{p.clients.slice(0,3).map(c => <Link key={c.id} href={`/app/clientes/${c.id}?mes=${p.period}`}><span>{c.name}<small>{c.planned} {c.planned === 1 ? "post planejado" : "posts planejados"}</small></span><ArrowUpRight size={15}/></Link>)}</div>
+      <div className="delta-bento-stack">{p.clients.length === 0 && <small>Nenhum cliente com produção no período.</small>}{p.clients.slice(0,3).map(c => <Link key={c.id} href={`/app/clientes/${c.id}?aba=visao&mes=${p.period}`}><span>{c.name}<small>{c.planned} {c.planned === 1 ? "post planejado" : "posts planejados"}</small></span><ArrowUpRight size={15}/></Link>)}</div>
       <Link href="/app/clientes" className="delta-bento-wallet"><small>Clientes ativos</small><strong>{p.activeClients}</strong></Link>
     </section>
     <section className="delta-bento-gauge"><MetricHeading detail={`Dos ${p.planned} posts planejados, ${p.planned - p.approved} ainda aguardam aprovação completa.`}>Posts totalmente aprovados</MetricHeading>
@@ -122,6 +127,6 @@ export function Web3Bento(p: DashboardProps) {
       </dl>}
       <a href="#falta">{p.target ? "Ver metas por cliente" : "Consultar metas"} <ArrowUpRight size={16}/></a>
     </section>
-    <section className="delta-bento-attention"><MetricHeading detail={p.attentionBreakdown.join(" · ") || "Nenhum conteúdo pendente agora."}>Precisam de atenção agora</MetricHeading><strong>{p.pendingContents} <small>{p.pendingContents === 1 ? "conteúdo" : "conteúdos"}</small></strong><a href="#atencao">Ver pendências <ArrowUpRight size={15}/></a></section>
+    <section className="delta-bento-attention"><MetricHeading detail={p.attentionBreakdown.map(g => g.label+" · "+g.count).join(", ") || "Nenhum conteúdo pendente agora."}>Precisam de atenção agora</MetricHeading><strong>{p.pendingContents} <small>{p.pendingContents === 1 ? "conteúdo" : "conteúdos"}</small></strong>{p.attentionBreakdown.map(g => <a className="delta-attention-reason" key={g.key} href={`#atencao-${g.key}`}>{g.label}<b>{g.count}</b></a>)}<a href="#atencao">Ver pendências <ArrowUpRight size={15}/></a></section>
   </DashboardDetails>;
 }

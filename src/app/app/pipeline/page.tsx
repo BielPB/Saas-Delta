@@ -41,7 +41,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     return {
       id: r.id, code: r.code, title: r.title, client: r.clients?.name ?? "", clientId: r.client_id, stage: r.stage, approval: r.approval_status,
       column: columnOf(r), movable: !r.template_id, href: hrefOf(r),
-      thumb: thumb(r), aspect: r.content_formats?.aspect_ratio ?? null, planned: r.scheduled_at ?? r.planned_publish_at,
+      thumb: thumb(r), aspect: r.content_formats?.aspect_ratio ?? null, planned: r.scheduled_at ?? r.planned_publish_at, due: r.due_at,
       service: r.client_services ? { name: r.client_services.name, color: r.client_services.color } : null,
       format: r.content_formats?.name ?? "Conteúdo",
       deliverables: extras.deliverables.get(r.id) ?? [],

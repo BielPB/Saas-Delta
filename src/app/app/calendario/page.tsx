@@ -16,8 +16,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const ws = ctx.workspace.id;
   const sb = await createClient();
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() - 3, 1).toISOString();
-  const to = new Date(now.getFullYear(), now.getMonth() + 6, 1).toISOString();
+  const requested = /^\d{4}-\d{2}-\d{2}$/.test(raw.dia ?? "") ? new Date(raw.dia+"T12:00:00Z") : null;
+  const validDay = requested && Number.isFinite(requested.getTime()) && requested.toISOString().slice(0,10) === raw.dia ? raw.dia : undefined;
+  const center = validDay ? requested! : now;
+  const from = new Date(center.getFullYear(), center.getMonth() - 3, 1).toISOString();
+  const to = new Date(center.getFullYear(), center.getMonth() + 6, 1).toISOString();
 
   let q = sb.from("content_items").select(contentSelect).eq("workspace_id", ws).is("archived_at", null)
     .or(`planned_publish_at.is.null,and(planned_publish_at.gte.${from},planned_publish_at.lt.${to})`).limit(1000);
@@ -39,6 +42,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     return `/app/clientes/${r.client_id}?aba=${g}&mes=${at.slice(0, 7)}&post=${r.id}`;
   };
 
+  const destinations = rows.length ? await sb.from("content_items").select("id,social_client_pages!social_page_id(page_name,instagram_username)")
+    .eq("workspace_id",ws).not("social_page_id","is",null).in("id",rows.map(r=>r.id)) : {data:[]};
+  const accountByContent = new Map((destinations.data ?? []).map(d => [d.id,d.social_client_pages as unknown as {page_name:string;instagram_username:string|null}]));
   // Captions (current version) for one-click copy.
   const ids = rows.map((r) => r.id);
   const { data: caps } = ids.length
@@ -52,12 +58,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <FilterBar clients={clients} services={services} formats={formats}
         members={members.filter((m) => m.status === "active" && m.user_id).map((m) => ({ id: m.user_id, name: m.full_name }))}
         show={["cliente", "servico", "formato", "aprovacao", "publicacao"]} />
-      <CalendarMonth canEdit={ctx.can("publications.manage") || ctx.can("contents.manage")}
+      <CalendarMonth key={validDay} initialDate={validDay} initialMode={validDay ? "dia" : "mes"} canEdit={ctx.can("publications.manage") || ctx.can("contents.manage")}
         items={rows.filter((r) => !f.publicacao || f.publicacao !== "late" || (r.planned_publish_at && new Date(r.planned_publish_at) < now && !["published", "cancelled"].includes(r.publication_status)))
           .map((r) => ({
             id: r.id, code: r.code, title: r.title, client: r.clients?.name ?? "", at: r.scheduled_at ?? r.planned_publish_at,
             publication_status: r.publication_status, approval_status: r.approval_status, planned_publish_at: r.planned_publish_at,
             scheduled_at: r.scheduled_at, color: r.client_services?.color ?? null, thumb: thumb(r) ?? art.get(r.id)?.url ?? null, channel: r.channel, href: hrefOf(r),
+            destination: r.channel === "instagram" && accountByContent.get(r.id)?.instagram_username ? "@"+accountByContent.get(r.id)!.instagram_username : accountByContent.get(r.id)?.page_name,
             format: r.content_formats?.name ?? "", caption: caption.get(r.id) ?? null,
           }))} />
     </>

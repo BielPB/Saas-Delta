@@ -51,3 +51,80 @@ export async function connectMetaAccount(code: string, redirectUri: string) {
   }
   return { account, pages, token };
 }
+
+const mediaUrl = z.string().optional().transform(value => {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.searchParams.has("access_token")) return url.href;
+  } catch { /* A post may have no playable media. */ }
+  return undefined;
+});
+
+export interface SocialPost {
+  id: string;
+  network: "Facebook" | "Instagram";
+  date: string;
+  text: string;
+  image?: string;
+  video?: string;
+  likes?: number;
+  comments?: number;
+}
+
+async function readGraph(path: string, fields: string, token: string, after?: string) {
+  const url = new URL(`${graph}/${path}`);
+  url.searchParams.set("fields", fields);
+  if (path.includes("/")) url.searchParams.set("limit", "25");
+  if (after) url.searchParams.set("after", after);
+  const response = await fetch(url, {
+    cache: "no-store", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("meta_read");
+  return response.json();
+}
+
+type Cursors = { facebook?: string; instagram?: string };
+function nextCursor(batch: { paging?: { next?: string; cursors?: { after?: string } } }) {
+  return batch.paging?.next ? batch.paging.cursors?.after : undefined;
+}
+
+export async function readPagePosts(pageId: string, userToken: string, after?: Cursors) {
+  const page = z.object({
+    access_token: z.string().min(1), name: z.string(),
+    instagram_business_account: z.object({ id: z.string(), username: z.string().optional() }).nullish(),
+  }).parse(await readGraph(pageId, "access_token,name,instagram_business_account{id,username}", userToken));
+  const ig = page.instagram_business_account;
+  const [fb, instagram] = await Promise.all([
+    !after || after.facebook ? readGraph(`${pageId}/published_posts`, "id,message,created_time,full_picture,attachments{media}", page.access_token, after?.facebook) : { data: [] },
+    ig && (!after || after.instagram) ? readGraph(`${ig.id}/media`, "id,caption,timestamp,media_type,media_url,thumbnail_url,like_count,comments_count", userToken, after?.instagram) : { data: [] },
+  ]);
+  const fbRows = z.object({ data: z.array(z.object({
+    id: z.string(), message: z.string().optional(), created_time: z.string(), full_picture: mediaUrl,
+    attachments: z.object({data: z.array(z.object({media: z.object({source:mediaUrl}).optional()}))}).optional(),
+  })) }).parse(fb).data;
+  const igRows = z.object({ data: z.array(z.object({
+    id: z.string(), timestamp: z.string(), caption: z.string().optional(), media_type: z.string(),
+    media_url: mediaUrl, thumbnail_url: mediaUrl, like_count: z.number().optional(), comments_count: z.number().optional(),
+  })) }).parse(instagram).data;
+  const publications: SocialPost[] = [
+    ...fbRows.map(r => ({ id: r.id, network: "Facebook" as const, date: r.created_time, text: r.message ?? "", image: r.full_picture, video: r.attachments?.data[0]?.media?.source })),
+    ...igRows.map(r => ({
+      id: r.id, network: "Instagram" as const, date: r.timestamp, text: r.caption ?? "",
+      image: r.media_type === "VIDEO" ? r.thumbnail_url : r.media_url,
+      video: r.media_type === "VIDEO" ? r.media_url : undefined, likes: r.like_count, comments: r.comments_count,
+    })),
+  ];
+  return { cursors: { facebook: nextCursor(fb), instagram: nextCursor(instagram) }, page_name: page.name, instagram_username: ig?.username ?? null, publications: publications.sort((a,b) => Date.parse(b.date) - Date.parse(a.date)) };
+}
+
+export async function readInstagramReach(mediaId: string, token: string): Promise<number | null> {
+  const url = new URL(`${graph}/${encodeURIComponent(mediaId)}/insights`);
+  url.searchParams.set("metric", "reach");
+  const response = await fetch(url, {
+    cache: "no-store", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("meta_insights");
+  const result = z.object({data:z.array(z.object({name:z.string(),values:z.array(z.object({value:z.number()}))}))}).parse(await response.json());
+  return result.data.find(metric => metric.name === "reach")?.values.at(-1)?.value ?? null;
+}

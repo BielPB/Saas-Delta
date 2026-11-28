@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { listMembers } from "@/lib/data";
+import { ClientOverviewPicker } from "@/components/ui/client-overview-picker";
+import { listClientsLite, listMembers } from "@/lib/data";
 import { formatDate, formatDateTime, fromLocalInput, toLocalInput, relative } from "@/lib/format";
 import { Avatar, Panel } from "@/components/ui/primitives";
 import { Web3Bento } from "@/components/ui/web3-bento";
@@ -37,7 +38,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const monthName = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(`${ym}-15T12:00:00`));
   const MonthName = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
-  const [{ data: prog }, { data: a }, members, onboarding, { data: approvals }, { count: activeClients }, { data: previousApprovals }] = await Promise.all([
+  const [{ data: prog }, { data: a }, members, onboarding, { data: approvals }, { count: activeClients }, { data: previousApprovals }, clients, upcoming, monthPosts, ...counts] = await Promise.all([
     sb.rpc("client_progress", { p_ws: ws, p_month: `${ym}-01`, p_client: null }),
     sb.rpc("dashboard_attention", { p_ws: ws }),
     listMembers(ws),
@@ -45,6 +46,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     sb.from("approval_responses").select("content_id, created_at").eq("workspace_id", ws).eq("decision", "approved").gte("created_at", m0).lt("created_at", m1).order("created_at").limit(5000),
     sb.from("clients").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("status", "active"),
     sb.from("approval_responses").select("content_id, created_at").eq("workspace_id", ws).eq("decision", "approved").gte("created_at", startOfMonth(shiftMonth(ym, -1))).lt("created_at", m0).order("created_at").limit(5000),
+    listClientsLite(ws),
+    sb.from("tasks").select("id,title,due_at").eq("workspace_id", ws).not("status","in","(done,cancelled)").not("due_at","is",null).order("due_at").limit(5),
+    sb.from("content_items").select("planned_publish_at,scheduled_at").eq("workspace_id",ws).is("archived_at",null).neq("publication_status","cancelled")
+      .or(`and(scheduled_at.gte.${m0},scheduled_at.lt.${m1}),and(scheduled_at.is.null,planned_publish_at.gte.${m0},planned_publish_at.lt.${m1})`),
+    ...[["approval_status","awaiting"],["approval_status","rejected"],["publication_status","ready"],["publication_status","scheduled"]].map(([field,value]) =>
+      sb.from("content_items").select("id",{ head:true,count:"exact" }).eq("workspace_id",ws).is("archived_at",null).eq(field,value)),
   ]);
   const att = a as Attention | null;
 
@@ -108,6 +115,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { key: "unconfirmed", label: "Agendados sem confirmação", items: att.unconfirmed_published.map((c) => ({ href: `/app/conteudos/${c.id}`, text: `#${c.code} ${c.title}`, meta: formatDateTime(c.at) })) },
   ].filter((x) => x.items.length > 0) : [];
 
+  const editorialDays = new Set((monthPosts.data ?? []).map(item => toLocalInput(item.scheduled_at ?? item.planned_publish_at,tz).slice(0,10)));
+  const firstWeekday = new Date(ym+"-01T12:00:00Z").getUTCDay();
   const hour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: ctx.workspace.timezone }).format(new Date()));
   const hello = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const displayName = ctx.profile.full_name;
@@ -120,15 +129,39 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <span className="min-w-28 text-center text-[13px] font-semibold">{MonthName} {ym.slice(0, 4)}</span>
           <Link href={`/app?mes=${shiftMonth(ym, 1)}`} aria-label="Próximo mês" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link>
         </nav>
+        <ClientOverviewPicker clients={clients} month={ym} />
       </div>
 
       <Web3Bento greeting={hello} name={displayName} month={MonthName} period={ym} days={perDay} previous={previous}
-        attentionBreakdown={attentionItems.map(g => `${g.label}: ${g.items.length}`)}
+        queues={[
+          { label: "Aguardando aprovação", href: "/app/conteudos?aprovacao=awaiting", count: counts[0].count },
+          { label: "Ajustes solicitados", href: "/app/conteudos?aprovacao=rejected", count: counts[1].count },
+          { label: "Prontos para publicar", href: "/app/conteudos?publicacao=ready", count: counts[2].count },
+          { label: "Agendados", href: "/app/conteudos?publicacao=scheduled", count: counts[3].count },
+        ]}
+        attentionBreakdown={attentionItems.map(g => ({ key:g.key, label:g.label, count:g.items.length }))}
         elapsed={elapsed} clients={clientTotals} activeClients={activeClients ?? 0} target={target} delivered={delivered}
         approved={clientTotals.reduce((sum,c) => sum+c.approved,0)} planned={clientTotals.reduce((sum,c) => sum+c.planned,0)} pendingContents={new Set(attentionItems.flatMap(group => group.items.map(item => item.href))).size} />
 
-      <div className="mb-4">
-        <Panel className="dashboard-detail" title="Desempenho da equipe" actions={
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Panel className="dashboard-detail" title="Próximas tarefas" actions={<Link href="/app/tarefas" className="text-xs text-accent-ink">Ver tarefas</Link>}>
+          {upcoming.error ? <p>Falha ao carregar tarefas.</p> : !upcoming.data?.length ? <p className="text-sm text-muted">Nenhuma tarefa aberta com prazo.</p> :
+            <ul className="divide-y divide-border">{upcoming.data.map(t => <li key={t.id}><Link href={`/app/tarefas/${t.id}`} className="flex justify-between gap-3 py-3 text-sm hover:underline">{t.title}<span className="shrink-0 text-muted">{formatDateTime(t.due_at,tz)}</span></Link></li>)}</ul>}
+        </Panel>
+        <Panel className="dashboard-detail" title="Calendário editorial" actions={<Link href={`/app/calendario?dia=${ym}-01`} className="text-xs text-accent-ink">{MonthName}</Link>}>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+            {["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(label => <span className="pb-2 text-muted" key={label}>{label}</span>)}
+            {perDay.map((_,i) => {
+              const date = ym+"-"+String(i+1).padStart(2,"0");
+              const planned = editorialDays.has(date);
+              return <Link key={date} href={`/app/calendario?dia=${date}`} aria-label={`${i+1} de ${MonthName}${planned ? ", com publicação prevista" : ""}`}
+                style={i === 0 ? {gridColumnStart:firstWeekday+1} : undefined}
+                className={`relative grid min-h-9 place-items-center rounded-lg hover:bg-surface-2 ${date === today ? "bg-accent-soft font-bold text-accent-ink" : ""}`}>{i+1}
+                {planned && <i className="absolute bottom-0.5 size-1 rounded-full bg-accent-ink" />}</Link>;
+            })}
+          </div>
+        </Panel>
+        <Panel className="dashboard-detail lg:col-span-2" title="Desempenho da equipe" actions={
           <ToggleGroup active={byGoal ? "meta" : "geral"} aria-label="Tipo de ranking" className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
             <ToggleLink value="meta" href={`/app?mes=${ym}`} scroll={false} className="rounded-full px-2.5 py-0.5 text-muted pointer-coarse:py-1.5" activeClassName="bg-accent text-accent-fg" title="% da meta individual de cada pessoa">Meta individual</ToggleLink>
             <ToggleLink value="geral" href={`/app?mes=${ym}&ranking=geral`} scroll={false} className="rounded-full px-2.5 py-0.5 text-muted pointer-coarse:py-1.5" activeClassName="bg-accent text-accent-fg" title="Quantidade de posts aprovados">Geral</ToggleLink>
@@ -173,10 +206,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {attentionItems.length === 0 ? <p className="px-4 py-4 text-[13px] text-muted">Nada travado agora.</p> : (
             <div className="divide-y divide-border">
               {attentionItems.map((g) => (
-                <div key={g.key} className="px-4 py-3">
+                <div id={`atencao-${g.key}`} key={g.key} className="scroll-mt-16 px-4 py-3">
                   <p className="mb-1 text-xs font-semibold text-muted">{g.label} <span className="tabular font-normal">{g.items.length}</span></p>
                   <ul className="space-y-0.5">
-                    {g.items.slice(0, 4).map((it, i) => (
+                    {g.items.map((it, i) => (
                       <li key={i}><Link href={it.href} className="flex justify-between gap-2 text-[13px] hover:underline"><span className="wrap-anywhere whitespace-normal">{it.text}</span>{(it as { meta?: string }).meta && <span className="shrink-0 text-xs text-muted">{(it as { meta?: string }).meta}</span>}</Link></li>
                     ))}
                   </ul>

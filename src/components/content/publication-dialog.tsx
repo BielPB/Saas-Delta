@@ -1,12 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
 import { channels } from "@/lib/domain";
 import { toLocalInput } from "@/lib/format";
-import { confirmPublication, schedulePublication } from "@/app/app/conteudos/actions";
+import { confirmPublication, publicationDestinations, schedulePublication } from "@/app/app/conteudos/actions";
 
 /** Schedule (social media confirms the external schedule) or confirm publication. */
 export function PublicationDialog({ mode, content, onClose, defaults }: {
@@ -17,6 +17,19 @@ export function PublicationDialog({ mode, content, onClose, defaults }: {
 }) {
   const [at, setAt] = useState(toLocalInput(defaults?.at ?? new Date().toISOString()));
   const [channel, setChannel] = useState(defaults?.channel ?? "instagram");
+  const [pages,setPages] = useState<Awaited<ReturnType<typeof publicationDestinations>>["pages"]>([]);
+  const [page,setPage] = useState("");
+  const [loadingPages,setLoadingPages] = useState(mode === "schedule");
+  useEffect(() => {
+    if (mode !== "schedule") return;
+    let active = true;
+    publicationDestinations(content.id).then(result => {
+      if (active) { setPages(result.pages); setPage(result.selected); }
+    }).catch(() => {}).finally(() => { if (active) setLoadingPages(false); });
+    return () => { active = false; };
+  },[mode,content.id]);
+  const compatible = pages.filter(p => channel === "facebook" || (channel === "instagram" && p.instagram_username));
+  const destination = compatible.some(p => p.id === page) ? page : "";
   const [url, setUrl] = useState("");
   const [override, setOverride] = useState("");
   const [pending, start] = useTransition();
@@ -27,7 +40,7 @@ export function PublicationDialog({ mode, content, onClose, defaults }: {
 
   const submit = () => start(async () => {
     const r = mode === "schedule"
-      ? await schedulePublication(content.id, at, channel, needsOverride ? override : null)
+      ? await schedulePublication(content.id, at, channel, needsOverride ? override : null, pages.length ? destination : undefined)
       : await confirmPublication(content.id, at, url || null);
     if (r.ok) { toast.success(r.message ?? "Feito."); onClose(); router.refresh(); } else toast.error(r.error);
   });
@@ -36,7 +49,7 @@ export function PublicationDialog({ mode, content, onClose, defaults }: {
     <Dialog open onClose={onClose} title={mode === "schedule" ? "Registrar agendamento" : "Confirmar publicação"}
       description={content.label}
       footer={<><Button onClick={onClose}>Cancelar</Button>
-        <Button variant="primary" disabled={pending || (needsOverride && override.trim().length < 3)} onClick={submit}>
+        <Button variant="primary" disabled={pending || (mode === "schedule" && loadingPages) || (needsOverride && override.trim().length < 3)} onClick={submit}>
           {mode === "schedule" ? "Registrar agendamento" : "Confirmar publicação"}</Button></>}>
       <div className="space-y-4">
         {mode === "schedule" && (
@@ -56,6 +69,10 @@ export function PublicationDialog({ mode, content, onClose, defaults }: {
             <Input type="url" className="mt-1.5" placeholder="https://instagram.com/p/…" value={url} onChange={(e) => setUrl(e.target.value)} />
           </label>
         )}
+        {mode === "schedule" && compatible.length > 0 && <label className="block text-[13px] font-medium">Conta de destino
+          <Select className="mt-1.5" value={destination} onChange={e => setPage(e.target.value)}>
+            <option value="">Escolher conta (opcional)</option>{compatible.map(p => <option value={p.id} key={p.id}>{channel === "instagram" ? "@"+p.instagram_username : p.page_name}</option>)}
+          </Select></label>}
         {needsOverride && (
           <div className="rounded-md border border-[var(--tone-warning-fg)]/30 bg-[var(--tone-warning-bg)] p-3">
             <p className="text-[13px] font-medium text-[var(--tone-warning-fg)]">Conteúdo ainda não aprovado</p>

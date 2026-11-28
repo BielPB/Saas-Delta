@@ -16,7 +16,7 @@ import { PublicationDialog } from "./publication-dialog";
 
 export interface BoardItem {
   id: string; code: number; title: string; client: string; stage: ContentStage; approval: ApprovalStatus;
-  thumb: string | null; aspect: string | null; planned: string | null; service: { name: string; color: string } | null;
+  thumb: string | null; aspect: string | null; planned: string | null; due?: string | null; service: { name: string; color: string } | null;
   format?: string; deliverables?: Array<{ kind: DeliverableKind; done: boolean }>; assignee?: { name: string; avatar: string | null } | null;
   /** Board column (see lib/board columnOf); falls back to the stage. */
   column?: string; clientId?: string; movable?: boolean; href?: string;
@@ -70,12 +70,12 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
               onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(col.key); } }} onDragLeave={() => setOver(null)} onDrop={() => onDrop(col.key)}
               className={cn("flex min-w-0 snap-start max-sm:snap-always max-sm:max-h-[max(38dvh,calc(100dvh-30rem))] flex-col gap-3 rounded-xl transition-colors", over === col.key && drag && "bg-accent/10 ring-2 ring-accent-ink/40")}>
               <header className={cn(
-                "sticky top-0 z-10 flex shrink-0 items-center justify-between rounded-xl border-2 px-4 py-2.5",
-                col.ready ? "border-accent bg-accent text-accent-fg" : "border-accent-ink/70 bg-bg text-fg",
+                "sticky top-0 z-10 flex shrink-0 items-center justify-between rounded-xl border px-4 py-2.5",
+                col.ready ? "border-accent-ink/30 bg-accent-soft text-accent-ink" : "border-border bg-surface text-fg",
               )}>
                 <div className="min-w-0">
                   <h3 className="text-[15px] font-extrabold uppercase leading-tight tracking-wide">{col.label}</h3>
-                  <p className={cn("wrap-anywhere whitespace-normal text-xs", col.ready ? "text-accent-fg/80" : "text-muted")}>{col.hint}</p>
+                  <p className={cn("wrap-anywhere whitespace-normal text-xs", col.ready ? "text-accent-ink" : "text-muted")}>{col.hint}</p>
                 </div>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {create && !col.ready && <NewPostButton options={create} stage={columnToWork[col.key]} iconOnly />}
@@ -89,10 +89,10 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
                   <li key={i.id} draggable={Boolean(i.movable)} onDragStart={() => setDrag(i.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
                     className={cn("rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong", i.movable && "cursor-grab active:cursor-grabbing", drag === i.id && "opacity-50")}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="wrap-anywhere whitespace-normal rounded-full border border-border-strong px-2.5 py-0.5 text-xs font-semibold">{i.format ?? "Conteúdo"}</span>
+                      <span className="wrap-anywhere whitespace-normal rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold">{i.format ?? "Conteúdo"}</span>
                       <span className="flex shrink-0 items-center gap-1">
                         <span className="tabular text-xs text-muted">
-                          {col.ready && readyNote(i) ? readyNote(i) : i.planned ? formatDate(i.planned) : ""}
+                          {i.due ? "Prazo "+formatDate(i.due) : i.planned ? formatDate(i.planned) : "Sem previsão"}
                         </span>
                         {i.movable && i.clientId && !col.ready && (
                           // Native picker: opens as the phone's own sheet and is never clipped by the scrolling board.
@@ -113,12 +113,13 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
                       {i.title}
                     </Link>
 
+                    <p className="mt-1 text-xs text-muted">{[i.client, col.ready && readyNote(i)].filter(Boolean).join(" · ")}</p>
                     {(i.deliverables?.length ?? 0) > 0 && (
                       <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Entregáveis">
                         {i.deliverables!.map((d, n) => (
                           <li key={`${d.kind}-${n}`} className={cn(
                             "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold",
-                            d.done ? "bg-accent text-accent-fg" : "border border-dashed border-accent-ink/70 bg-bg text-fg",
+                            d.done ? "bg-accent-soft text-accent-ink" : "border border-border bg-surface text-muted",
                           )}>
                             {d.done && <Check className="size-3" strokeWidth={3} aria-hidden />}
                             {kindLabel[d.kind] ?? d.kind}
@@ -131,7 +132,7 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
                       {i.assignee ? (
                         <span className="flex min-w-0 items-center gap-2 text-sm">
-                          <Avatar name={i.assignee.name} src={i.assignee.avatar} size={28} className="border-2 border-accent-ink/70 bg-transparent font-bold text-fg" />
+                          <Avatar name={i.assignee.name} src={i.assignee.avatar} size={28} className="border border-border bg-surface-2 font-bold text-fg" />
                           <span className="wrap-anywhere whitespace-normal">{i.assignee.name}</span>
                         </span>
                       ) : <span className="text-xs text-subtle">Sem responsável</span>}

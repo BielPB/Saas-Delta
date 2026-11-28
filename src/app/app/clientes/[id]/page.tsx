@@ -27,9 +27,11 @@ import { ClientLogo } from "./client-logo";
 import { DownloadMonth } from "./download-month";
 import { onboardingOf } from "@/lib/client-sheet";
 
+import { SocialPanel } from "./social-panel";
+
 export const metadata: Metadata = { title: "Cliente" };
 
-const TABS = ["posts", "reels", "stories", "aprovacoes", "ficha", "visao", "servicos", "tarefas", "arquivos", "historico", "configuracoes"] as const;
+const TABS = ["redes", "posts", "reels", "stories", "aprovacoes", "ficha", "visao", "servicos", "tarefas", "arquivos", "historico", "configuracoes"] as const;
 type Tab = (typeof TABS)[number];
 
 interface Progress {
@@ -43,7 +45,7 @@ const monthLabel = (ym: string) => {
 };
 const shiftMonth = (ym: string, d: number) => { const x = new Date(`${ym}-15T12:00:00`); x.setMonth(x.getMonth() + d); return x.toISOString().slice(0, 7); };
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; mes?: string; novo?: string; post?: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; mes?: string; novo?: string; post?: string; pagina?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!isUuid(id)) notFound();
@@ -69,7 +71,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   };
   const tabs: Array<{ key: Tab; label: string }> = [
     { key: "posts", label: "Posts" }, { key: "reels", label: "Reels" }, { key: "stories", label: "Stories" },
-    { key: "aprovacoes", label: "Aprovação" }, { key: "ficha", label: "Ficha do cliente" }, { key: "visao", label: "Visão geral" }, { key: "servicos", label: "Subdivisões" },
+    { key: "redes", label: "Redes sociais" }, { key: "aprovacoes", label: "Aprovação" }, { key: "ficha", label: "Ficha do cliente" }, { key: "visao", label: "Visão geral" }, { key: "servicos", label: "Subdivisões" },
     { key: "tarefas", label: "Tarefas" }, { key: "arquivos", label: "Arquivos" }, { key: "historico", label: "Histórico" }, { key: "configuracoes", label: "Configurações" },
   ];
 
@@ -134,6 +136,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         <Overview ws={ctx.workspace.id} client={id} month={month} servicesCount={(services ?? []).length}
           can={{ clients: canManage, contents: ctx.can("contents.manage"), approvals: ctx.can("approvals.manage") }} />
       )}
+      {tab === "redes" && <SocialPanel ws={ctx.workspace.id} client={id} manage={ctx.can("integrations.manage")} publish={ctx.can("publications.manage")} tz={ctx.workspace.timezone} page={Math.max(1, Math.min(100000, Number(sp.pagina) || 1)) | 0} />}
       {tab === "ficha" && <ProfileForm clientId={id} canEdit={canManage} initial={(client.profile ?? {}) as Record<string, string>} />}
       {tab === "servicos" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_380px]">

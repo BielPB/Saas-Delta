@@ -578,3 +578,23 @@ describe("Link dos vídeos e exclusão do cliente", () => {
     await expectDbError(portalGet(token, session!), "link_unavailable");
   });
 });
+
+describe("Publicações sincronizadas da Meta", () => {
+  it("mantém a associação ao atualizar, recusa uma sincronização antiga e respeita o acesso ao cliente", async () => {
+    const content = await createReels(a);
+    const link = await admin(async q => {
+      await q("insert into meta_connections(workspace_id,account_id,account_name,pages,token_encrypted) values ($1,'test-meta','Meta','[]','test')",[a.ws]);
+      return (await q("insert into social_client_pages(workspace_id,account_id,client_id,page_id,page_name) values ($1,'test-meta',$2,'page','Página') returning id",[a.ws,a.clientA]))[0].id;
+    });
+    const batch = {page_name:"Página",cursors:{},publications:[{network:"Instagram",id:"remote",date:new Date().toISOString(),likes:0}]};
+    const save = (rev:number) => admin(q => rpc(q,"store_social_batch",[link,rev,batch,false]));
+    await save(0);
+    await expectDbError(save(0),"social_binding_changed");
+    await as(a.owner,q => rpc(q,"link_social_publication",[link,"Instagram","remote",content]));
+    batch.publications[0].likes = 2;
+    await save(1);
+    const read = (user:string) => as(user,q => q("select content_id,details from social_publications where page_link=$1",[link]));
+    expect(await read(a.owner)).toMatchObject([{content_id:content,details:{likes:2}}]);
+    expect(await read(a.outsider)).toHaveLength(0);
+  });
+});

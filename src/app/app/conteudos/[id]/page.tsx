@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { assetSelect, contentSelect, memberMap, signPaths, taskSelect, type ContentRow, type DeliverableRow, type TaskRow } from "@/lib/data";
+import type { SocialPost } from "@/lib/meta";
 import { channels, priority as priorityLabel, stageLabel } from "@/lib/domain";
 import { formatDateTime, relative } from "@/lib/format";
 import { cn, isUuid } from "@/lib/utils";
@@ -27,7 +28,7 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
   if (!c) notFound();
   const content = c as unknown as ContentRow & { objective: string | null; description: string | null; briefing: string | null; script: string | null; publish_override_reason: string | null };
 
-  const [{ data: dels }, { data: tasks }, { data: responses }, { data: comments }, { data: activity }, { data: revisions }, { data: assignees }, members, { data: services }] = await Promise.all([
+  const [{ data: dels }, { data: tasks }, { data: responses }, { data: comments }, { data: activity }, { data: revisions }, { data: assignees }, members, { data: services }, {data: social}] = await Promise.all([
     sb.from("deliverables").select(`id, kind, title, required, client_facing, approval_status, current_version_id, assignee_id, responsible_role_key, position,
       deliverable_versions!deliverable_versions_workspace_id_deliverable_id_fkey(id, version_number, text_content, external_url, status, change_reason, created_at, released_at, author_id,
         deliverable_version_assets(position, file_assets(${assetSelect})))`).eq("content_id", id).order("position"),
@@ -39,6 +40,7 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
     sb.from("content_assignees").select("user_id").eq("content_id", id),
     memberMap(ctx.workspace.id),
     sb.from("client_services").select("id, name").eq("client_id", content.client_id).eq("active", true).order("name"),
+    sb.from("social_publications").select("details,social_client_pages(page_name,instagram_username,synced_at)").eq("content_id",id),
   ]);
 
   const deliverables = ((dels ?? []) as unknown as DeliverableRow[]).map((d) => ({
@@ -113,6 +115,16 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
           can={{ manage: canManage, publish: ctx.can("publications.manage"), approvals: ctx.can("approvals.manage") }} clientId={content.client_id} />}
       />
 
+      {Boolean(social?.length) && <section className="mb-4 rounded-xl border border-border bg-surface p-4"><h2 className="font-semibold">Publicações identificadas na Meta</h2>
+        {social?.map(row => {
+          const post = row.details as SocialPost;
+          const account = row.social_client_pages as unknown as { page_name:string; instagram_username:string|null; synced_at:string|null };
+          return <div key={post.network+post.id} className="mt-2 text-sm"><strong>{post.network} · {post.network==="Instagram" && account.instagram_username ? "@"+account.instagram_username : account.page_name}</strong>
+            <p>Publicado em {formatDateTime(post.date,ctx.workspace.timezone)}</p>
+            {post.likes != null && <span>{post.likes} curtidas · </span>}{post.comments != null && <span>{post.comments} comentários · </span>}
+            <Link className="text-accent-ink underline" href={`/app/clientes/${content.client_id}?aba=redes`}>Ver publicações do cliente</Link>
+          </div>;
+        })}</section>}
       <section aria-label="O que fazer agora" className={cn("mb-4 rounded-lg border px-4 py-3",
         next.tone === "warning" ? "border-[var(--tone-warning-fg)]/40 bg-[var(--tone-warning-bg)]"
           : next.tone === "accent" ? "border-accent-ink/40 bg-accent-soft/50"

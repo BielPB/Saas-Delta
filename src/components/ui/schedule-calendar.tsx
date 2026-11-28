@@ -25,7 +25,7 @@ export function ScheduleCalendar({ days, failed }: { days: ScheduleDay[]; failed
     buttons.current[next]?.focus();
   }
 
-  return <section aria-label="Agenda" className="mx-auto mb-5 w-full rounded-[26px] bg-[#191919] p-1 pt-5 text-white shadow-lg">
+  return <section aria-label="Agenda" className="mx-auto mb-3 w-full rounded-[26px] bg-[#191919] p-1 pt-5 text-white shadow-lg">
     <header className="mb-4 flex items-baseline justify-between gap-2 px-4">
       <h2 className="text-base font-semibold capitalize">{day.month}</h2>
       <span className="text-[11px] text-neutral-400">Google Agenda</span>
@@ -42,9 +42,9 @@ export function ScheduleCalendar({ days, failed }: { days: ScheduleDay[]; failed
       </button>)}
     </div>
     <div key={day.iso} role="tabpanel" id={`${id}-events`} aria-labelledby={`${id}-day-${selected}`} tabIndex={0}
-      className="h-[186px] overflow-y-auto rounded-[21px] bg-white px-5 text-neutral-900 focus-visible:-outline-offset-4">
+      className="max-h-[186px] overflow-y-auto rounded-[21px] bg-white px-5 text-neutral-900 focus-visible:-outline-offset-4">
       {day.count ? <ul className="divide-y divide-neutral-200">{day.events}</ul> :
-        <p className="grid h-full place-items-center text-center text-sm text-neutral-600">{failed ? "Não foi possível carregar o Google Agenda." : "Nenhum compromisso neste dia."}</p>}
+        <p className="grid min-h-12 place-items-center text-center text-sm text-neutral-600">{failed ? "Não foi possível carregar o Google Agenda." : "Nenhum compromisso neste dia."}</p>}
     </div>
   </section>;
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Mail, MessageCircle, Share2 } from "lucide-react";
 import { requirePermission, sectionPermissions } from "@/lib/auth";
 import { integrations } from "@/lib/env";
@@ -31,12 +32,14 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const ctx = await requirePermission(sectionPermissions.integracoes);
   const sp = await searchParams;
   const sb = await createClient();
-  const [{ data: conns }, { data: maps }, { data: jobs }, clients, services] = await Promise.all([
+  const [{ data: conns }, { data: maps }, { data: jobs }, clients, services, bindings] = await Promise.all([
     sb.from("drive_connections").select("id, google_email, status, last_error, created_at").eq("workspace_id", ctx.workspace.id).neq("status", "revoked"),
     sb.from("drive_folder_mappings").select("id, connection_id, drive_folder_id, folder_name, folder_path, client_id, service_id, category, last_synced_at, clients(name), client_services(name)").eq("workspace_id", ctx.workspace.id).order("created_at"),
     sb.from("drive_sync_jobs").select("id, status, files_seen, files_new, files_missing, error, started_at, mapping_id").eq("workspace_id", ctx.workspace.id).order("started_at", { ascending: false }).limit(15),
     listClientsLite(ctx.workspace.id), listServicesLite(ctx.workspace.id),
+    sb.from("social_client_pages").select("client_id,page_id").eq("workspace_id",ctx.workspace.id),
   ]);
+  const clientByPage = new Map((bindings.data ?? []).map(b => [b.page_id,clients.find(c => c.id === b.client_id)]));
   const driveReady = integrations.drive();
   const manageMeta = ctx.can("integrations.manage");
   const metaReady = integrations.meta();
@@ -45,7 +48,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     : null;
   return (
     <>
-      <PageHeader title="Integrações" description="O Delta Flow lê o Google Drive da agência sem mover, alterar ou expor os arquivos originais." />
+      <PageHeader title="Integrações" description="Gerencie as conexões da agência com o Google Drive, Facebook e Instagram." />
       {sp.erro && <p role="alert" className="mb-4 rounded-md bg-[var(--tone-danger-bg)] px-3 py-2 text-sm text-[var(--tone-danger-fg)]">{errors[sp.erro] ?? "Algo deu errado."}</p>}
       {sp.ok === "drive" && <p role="status" className="mb-4 rounded-md bg-[var(--tone-success-bg)] px-3 py-2 text-sm text-[var(--tone-success-fg)]">Google Drive conectado. Agora vincule as pastas aos clientes.</p>}
 
@@ -91,7 +94,9 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               {account.expires_at && new Date(account.expires_at) <= new Date() && <Badge tone="danger">Autorização expirada</Badge>}
               <ul className="mt-1 space-y-1">
                 {(account.pages as { id: string; name: string; instagram_business_account?: { username?: string } | null }[]).map((page) => (
-                  <li key={page.id} className="break-words">{page.name}{page.instagram_business_account && (page.instagram_business_account.username ? ` · @${page.instagram_business_account.username}` : " · Instagram vinculado")}</li>
+                  <li key={page.id} className="break-words">{page.name}{page.instagram_business_account && (page.instagram_business_account.username ? ` · @${page.instagram_business_account.username}` : " · Instagram vinculado")}
+                    {clientByPage.get(page.id) && <Link className="block text-accent-ink underline" href={`/app/clientes/${clientByPage.get(page.id)!.id}?aba=redes`}>{clientByPage.get(page.id)!.name} →</Link>}
+                  </li>
                 ))}
               </ul>
               <form action={disconnectMeta}>

@@ -2,7 +2,7 @@
   --highlight: color-mix(in srgb, var(--accent) 64%, #fff);
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
-  grid-template-areas: "hero hero clients gauge" "trend trend mix goal" "trend trend attention goal";
+  grid-template-areas: "hero hero hero hero" "queues queues queues queues" "trend trend clients gauge" "trend trend mix goal" "attention attention attention goal";
   gap: clamp(10px, 1vw, 16px);
   background:
     radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--accent) 21%, transparent), transparent 48%),
@@ -90,10 +90,10 @@
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 6%);
 }
 @media (max-width:1150px) {
-  .delta-bento-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "clients gauge" "trend trend" "mix goal" "attention goal" }
+  .delta-bento-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "queues queues" "clients gauge" "trend trend" "mix goal" "attention goal" }
 }
 @media (max-width:560px) {
-  .delta-bento-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"hero" "clients" "gauge" "trend" "mix" "goal" "attention" }
+  .delta-bento-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"hero" "queues" "clients" "gauge" "trend" "mix" "goal" "attention" }
   .delta-bento-hero { min-height:225px }
   .delta-bento-hero-value { flex-basis:100%; max-width:none; text-align:left }
   .delta-bento-gauge svg { margin-top:12px }
@@ -121,3 +121,28 @@
   overflow-wrap:anywhere; pointer-events:none;
 }
 @media (pointer:coarse) { .delta-metric-heading button { width:44px; height:44px } }
+
+.delta-bento-grid .delta-bento-hero {
+  min-height: 190px;
+  background: radial-gradient(ellipse at 83% 0%, #65678875, transparent 58%), linear-gradient(112deg,#182224,#222c31 57%,#373b52);
+}
+.delta-bento-hero .delta-bento-bars { height:64px }
+.delta-queues { grid-area:queues; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.delta-queues a { display:flex; align-items:flex-start; gap:10px; padding:16px; border:1px solid #ffffff22; border-radius:14px; background:#ffffff09; color:#d6deda; font-size:.8rem }
+.delta-queues a:hover { background:#ffffff13 }
+.delta-queues a > svg { flex:none; color:var(--highlight) }
+.delta-queues a > svg:last-child { margin-left:auto }
+.delta-queues strong { display:block; font-size:1.65rem; color:white; margin-top:5px }
+.delta-bento-attention .delta-attention-reason { margin:0; padding:8px 0; justify-content:space-between; border-bottom:1px solid #ffffff20; color:inherit }
+@media (max-width:780px) { .delta-queues { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:480px) { .delta-queues a { padding:12px; gap:6px } .delta-queues a > svg:last-child { display:none } }
+
+@media (min-width:781px) {
+  .delta-bento-grid .delta-bento-hero { position:relative; isolation:isolate; overflow:hidden }
+  .delta-bento-hero::before, .delta-bento-hero::after {
+    position:absolute; content:""; z-index:-1; pointer-events:none; inset:-42% 19% -32% auto; width:30%;
+    clip-path:polygon(46% 0,100% 30%,78% 100%,5% 69%);
+    background:conic-gradient(from 40deg at 46% 48%,#abb6ff66 0 25%,#6d83ad66 25% 48%,#c0cbff30 48% 73%,#52629a80 73%);
+  }
+  .delta-bento-hero::after { transform:translate(36%,10%) scale(.78); opacity:.72 }
+}

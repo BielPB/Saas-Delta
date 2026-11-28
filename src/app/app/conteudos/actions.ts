@@ -199,10 +199,20 @@ export async function setAssignees(content: string, users: string[]) {
 }
 
 /* ---------------------------------------------------------- publication --- */
-export async function schedulePublication(content: string, at: string, channel: string | null, override: string | null): Promise<ActionResult> {
+export async function publicationDestinations(id: string) {
   const ctx = await getContext();
   const sb = await createClient();
-  const { error } = await sb.rpc("schedule_publication", {
+  const {data: content} = await sb.from("content_items").select("client_id,social_page_id").eq("workspace_id",ctx.workspace.id).eq("id",id).maybeSingle();
+  if (!content) return {pages:[],selected:""};
+  const {data} = await sb.from("social_client_pages").select("id,page_name,instagram_username").eq("workspace_id",ctx.workspace.id).eq("client_id",content.client_id).order("page_name");
+  return {pages:(data ?? []) as {id:string;page_name:string;instagram_username:string|null}[],selected:String(content.social_page_id ?? "")};
+}
+
+export async function schedulePublication(content: string, at: string, channel: string | null, override: string | null, page?: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  const sb = await createClient();
+  const { error } = await sb.rpc(page !== undefined ? "schedule_social_destination" : "schedule_publication", {
+    ...(page !== undefined ? { p_page: page || null } : {}),
     p_content: content, p_scheduled_at: fromLocalInput(at, ctx.workspace.timezone), p_channel: channel, p_override_reason: override || null,
   });
   if (error) return fail(error);

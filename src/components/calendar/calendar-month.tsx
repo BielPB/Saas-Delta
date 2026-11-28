@@ -17,7 +17,7 @@ import { Thumb } from "@/components/content/content-table";
 export interface CalItem {
   id: string; code: number; title: string; client: string; at: string | null; color: string | null; thumb: string | null;
   publication_status: PublicationStatus; approval_status: ApprovalStatus; planned_publish_at: string | null; scheduled_at: string | null;
-  channel: string | null; format: string; caption?: string | null;
+  channel: string | null; destination?: string; format: string; caption?: string | null;
   /** Where a click goes (post side panel on the client page). */
   href?: string;
 }
@@ -103,7 +103,7 @@ export function CalendarMonth({ items, canEdit, initialDate, initialMode = "mes"
             <span className="block wrap-anywhere whitespace-normal text-[13px] font-medium">
               {i.at && <span className="tabular mr-1 text-subtle">{formatTime(i.at)}</span>}{i.title}
             </span>
-            <span className="block wrap-anywhere whitespace-normal text-xs text-muted">{i.client} · {i.format}{i.channel ? ` · ${channels[i.channel]}` : ""}</span>
+            <span className="block wrap-anywhere whitespace-normal text-xs text-muted">{i.client} · {i.format}{i.channel ? ` · ${channels[i.channel]}` : ""}{i.destination && ` · ${i.destination}`}</span>
           </span>
         </Link>
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
