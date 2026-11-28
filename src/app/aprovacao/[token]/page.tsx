@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { googleApiKey, isConfigured } from "@/lib/env";
-import { DriveKeyProvider } from "@/components/content/link-embed";
-import { getPortalSession, portalRpc, signPortalMedia, TOKEN_RE, type PortalData } from "@/lib/portal";
+import { isConfigured } from "@/lib/env";
+import { getPortalSession, portalRpc, protectPortalVideos, signPortalMedia, TOKEN_RE, type PortalData } from "@/lib/portal";
 import { PortalApp } from "./portal-app";
 import { PortalGate, Unavailable } from "./gate";
 import { brandCss } from "@/lib/brand";
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#171717", width: "device-width", initialScale: 1 };
 
-export default async function PortalPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function PortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ conteudo?: string }> }) {
   const { token } = await params;
   if (!isConfigured() || !TOKEN_RE.test(token)) return <Unavailable />;
   const session = await getPortalSession(token);
@@ -25,14 +24,13 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
     return <PortalGate token={token} />; // session expired → reopen (PIN asked again if needed)
   }
   const portal = data as PortalData;
+  protectPortalVideos(portal, token);
   const urls = await signPortalMedia(portal);
   const media = Object.fromEntries(urls);
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: brandCss(portal.agency.brand_color) }} />
-      <DriveKeyProvider value={googleApiKey()}>
-        <PortalApp token={token} data={portal} media={media} />
-      </DriveKeyProvider>
+      <PortalApp initialContent={(await searchParams).conteudo} token={token} data={portal} media={media} />
     </>
   );
 }

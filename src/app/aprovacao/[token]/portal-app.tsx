@@ -9,7 +9,8 @@ import type { PortalData, PortalDeliverable } from "@/lib/portal";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LinkEmbed } from "@/components/content/link-embed";
-import { linkThumbnail, parseMediaLink } from "@/lib/media-link";
+import { ReviewPlayer } from "./review-player";
+import { linkThumbnail } from "@/lib/media-link";
 import { bulkApproveAction, finalizeAction, respondAction } from "./actions";
 
 const kindLabel: Record<string, string> = { video: "Vídeo", cover: "Capa", caption: "Legenda", image: "Arte", carousel: "Carrossel", other: "Material" };
@@ -30,7 +31,7 @@ function readStored(key: string): string | null {
 }
 const dueLabel = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Fortaleza" });
 
-export function PortalApp({ token, data, media }: { token: string; data: PortalData; media: Record<string, string> }) {
+export function PortalApp({ token, data, media, initialContent }: { initialContent?: string; token: string; data: PortalData; media: Record<string, string> }) {
   const nameKey = `df-reviewer:${data.batch.id}`;
   const stored = useSyncExternalStore(subscribeStorage, () => readStored(nameKey), () => undefined);
   const [typed, setReviewer] = useState<string | null>(null);
@@ -38,13 +39,14 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
   const reviewer = typed ?? stored ?? "";
   const askName = stored === null && !dismissed;
   const setAskName = (v: boolean) => { if (!v) setDismissed(true); };
-  const [idx, setIdx] = useState(0);
-  const [feed, setFeed] = useState(data.items.length > 1);
+  const initialIndex = data.items.findIndex(i => i.content_id === initialContent);
+  const [idx, setIdx] = useState(Math.max(0, initialIndex));
+  const [feed, setFeed] = useState(initialIndex < 0 && data.items.length > 1);
   // A link made only of videos ("Link dos vídeos") opens as a list: every video on one screen,
   // approved or sent back right below each one.
   const videoCount = data.items.filter(hasVideo).length;
-  const [videos, setVideos] = useState(data.items.length > 1 && videoCount === data.items.length);
-  const [fromVideos, setFromVideos] = useState(false);
+  const [videos, setVideos] = useState(initialIndex < 0 && data.items.length > 1 && videoCount === data.items.length);
+  const [fromVideos, setFromVideos] = useState(initialIndex >= 0 && videoCount === data.items.length);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [summary, setSummary] = useState<Summary | null>(null);
   const [pending, start] = useTransition();
@@ -107,6 +109,12 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
     return ok;
   };
 
+  function rememberContent(index?: number) {
+    const url = new URL(window.location.href);
+    if (index === undefined) url.searchParams.delete("conteudo");
+    else url.searchParams.set("conteudo", data.items[index].content_id);
+    window.history.replaceState(null, "", url);
+  }
   const go = (to: number) => start(async () => {
     const hadDraft = Boolean(drafts[item.content_id]?.choice);
     if (!(await save())) return;
@@ -115,7 +123,9 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
       setDrafts((p) => { const n = { ...p }; delete n[item.content_id]; return n; });
       router.refresh();
     }
-    setIdx(Math.max(0, Math.min(total - 1, to)));
+    const next = Math.max(0, Math.min(total - 1, to));
+    rememberContent(next);
+    setIdx(next);
     window.scrollTo({ top: 0 });
   });
 
@@ -124,10 +134,11 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
     const hadDraft = Boolean(drafts[item.content_id]?.choice);
     if (!(await save())) return;
     if (hadDraft) { setDrafts((p) => { const n = { ...p }; delete n[item.content_id]; return n; }); router.refresh(); }
+    rememberContent();
     if (fromVideos) setVideos(true); else setFeed(true);
     window.scrollTo({ top: 0 });
   });
-  const openItem = (n: number, fromList = false) => { setIdx(n); setFeed(false); setVideos(false); setFromVideos(fromList); window.scrollTo({ top: 0 }); };
+  const openItem = (n: number, fromList = false) => { rememberContent(n); setIdx(n); setFeed(false); setVideos(false); setFromVideos(fromList); window.scrollTo({ top: 0 }); };
 
   const finalize = () => start(async () => {
     if (!(await save())) return;
@@ -256,7 +267,7 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
               const thumb = a0 && a0.provider === "supabase" ? media[(a0.mime_type?.startsWith("image/") ? a0.thumbnail_path ?? a0.preview_path ?? a0.path : a0.thumbnail_path) ?? ""] : undefined;
               const isVideo = it.deliverables.some((d) => d.kind === "video");
               const linkThumb = !thumb ? linkThumbnail(vis?.version?.external_url) : null;
-              const videoSrc = !thumb && !linkThumb && a0?.provider === "supabase" && a0.mime_type?.startsWith("video/") ? media[a0.preview_path ?? a0.path ?? ""] : undefined;
+              const videoSrc = !thumb && !linkThumb ? a0?.playbackUrl : undefined;
               return (
                 <li key={it.content_id} className="relative min-w-0 bg-surface-2">
                   <button type="button" onClick={() => openItem(n)} className="block size-full text-left" aria-label={`${it.title}${st === "approved" ? " (aprovado)" : st === "rejected" ? " (ajuste pedido)" : ""}`}>
@@ -363,7 +374,7 @@ export function PortalApp({ token, data, media }: { token: string; data: PortalD
           {main && (
             <div>
               <SectionLabel>{kindLabel[main.kind] ?? main.title} · {item.format}</SectionLabel>
-              <MediaCard d={main} aspect={item.aspect_ratio} media={media} badge={item.format} />
+              <MediaCard d={main} aspect={item.aspect_ratio} media={media} />
             </div>
           )}
           <div className="space-y-6">
@@ -527,7 +538,7 @@ function VideoRow({ it, position, total, media, state, decide, onDetails }: {
         {state === "rejected" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--tone-danger-bg)] px-2.5 py-1 text-xs font-bold text-[var(--tone-danger-fg)]"><X className="size-3.5" strokeWidth={3} aria-hidden /> Ajuste pedido</span>}
       </div>
 
-      {main && <LazyVideo d={main} aspect={it.aspect_ratio} media={media} />}
+      {main && <MediaCard d={main} aspect={it.aspect_ratio} media={media} />}
 
       {(cover?.version || caption?.version) && (
         <details className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
@@ -596,31 +607,6 @@ function VideoRow({ it, position, total, media, state, decide, onDetails }: {
   );
 }
 
-/**
- * Video in the list. Drive files use the phone's own player with nothing downloaded until play
- * (preload none + still frame). YouTube/Vimeo show a still frame and load their player on tap,
- * which keeps a long list fast.
- */
-function LazyVideo({ d, aspect, media }: { d: PortalDeliverable; aspect: string | null; media: Record<string, string> }) {
-  const [on, setOn] = useState(false);
-  const url = d.version?.external_url;
-  if (!d.version || d.version.assets.length || !url) return <MediaCard d={d} aspect={aspect} media={media} />;
-  if (parseMediaLink(url)?.kind === "drive") return <LinkEmbed url={url} aspect={aspect} audience="client" />;
-  const thumb = linkThumbnail(url);
-  if (on || !thumb) return <LinkEmbed url={url} aspect={aspect} audience="client" />;
-  const r = ratio(aspect);
-  return (
-    <button type="button" onClick={() => setOn(true)} aria-label="Assistir o vídeo"
-      className="relative mx-auto block w-full overflow-hidden rounded-2xl border border-border bg-black" style={{ aspectRatio: r, maxHeight: "72vh", maxWidth: `calc(72vh * (${r}))` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- Drive/YouTube thumbnail */}
-      <img src={thumb} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-      <span className="absolute inset-0 flex items-center justify-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-black/60"><Play className="ml-1 size-7 fill-white text-white" aria-hidden /></span>
-      </span>
-    </button>
-  );
-}
-
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{children}</h2>;
 }
@@ -664,11 +650,15 @@ function Pending({ d }: { d: PortalDeliverable }) {
 }
 
 /** crop: shows the image as the profile grid does (fills the frame), e.g. a 9:16 cover seen as 4:5. */
-function MediaCard({ d, aspect, media, badge, crop }: { d: PortalDeliverable; aspect: string | null; media: Record<string, string>; badge?: string; crop?: boolean }) {
+function MediaCard({ d, aspect, media, crop }: { d: PortalDeliverable; aspect: string | null; media: Record<string, string>; crop?: boolean }) {
   const [i, setI] = useState(0);
   const assets = d.version?.assets ?? [];
   if (!d.version) return <Pending d={d} />;
   if (!assets.length) {
+    if (d.version.playbackUrl === null) return <p className="rounded-xl border border-border p-4 text-sm text-muted">
+      A agência precisa anexar uma versão reproduzível deste vídeo para a avaliação.
+    </p>;
+    if (d.version.playbackUrl) return <ReviewPlayer key={d.version.id} src={d.version.playbackUrl} aspect={ratio(aspect)} />;
     return d.version.external_url
       ? <LinkEmbed url={d.version.external_url} aspect={d.kind === "cover" ? "4:5" : aspect} audience="client" />
       : <CaptionCard d={d} />;
@@ -676,22 +666,18 @@ function MediaCard({ d, aspect, media, badge, crop }: { d: PortalDeliverable; as
   const a = assets[Math.min(i, assets.length - 1)];
   const url = a.provider === "supabase" ? media[a.preview_path ?? a.path ?? ""] : undefined;
   const r = !crop && a.width && a.height ? `${a.width} / ${a.height}` : ratio(d.kind === "cover" ? "4:5" : aspect);
-  const isVideo = a.mime_type?.startsWith("video/");
   return (
     <div>
-      <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-2xl border border-border bg-black"
+      {a.playbackUrl ? <ReviewPlayer key={a.playbackUrl} src={a.playbackUrl} aspect={r} poster={media[a.thumbnail_path ?? ""]} /> : <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-2xl border border-border bg-black"
         style={{ aspectRatio: r, maxHeight: "72vh", maxWidth: `calc(72vh * (${r}))` }}>
-        {badge && isVideo && <span className="absolute left-3 top-3 z-10 rounded-full border border-accent bg-black/60 px-2.5 py-0.5 text-xs font-bold text-accent">{badge}</span>}
         {assets.length > 1 && <span className="absolute right-3 top-3 z-10 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-bold text-white">{i + 1}/{assets.length}</span>}
         {!url ? (
           <p className="p-6 text-center text-sm text-white/70">Pré-visualização em preparação. A agência foi avisada.</p>
-        ) : isVideo ? (
-          <video src={url} poster={a.thumbnail_path ? media[a.thumbnail_path] : undefined} controls playsInline preload="metadata" className="size-full object-contain" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- signed private URL
           <img src={url} alt={`${kindLabel[d.kind]} ${i + 1}`} className={cn("size-full", crop ? "object-cover" : "object-contain")} />
         )}
-      </div>
+      </div>}
       {assets.length > 1 && (
         <div className="mt-3">
           <div className="flex items-center justify-center gap-3">
