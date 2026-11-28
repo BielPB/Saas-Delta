@@ -46,3 +46,11 @@ Crie a conta em `/cadastro`, crie o workspace "Agência Delta" e siga a lista de
 - Novas migrations: arquivo novo em `supabase/migrations` (nunca editar uma já aplicada em produção) → `npx supabase db push`.
 - Rotação de `CRON_SECRET` e `RESEND_API_KEY` sem impacto. Rotação de `DRIVE_TOKEN_ENCRYPTION_KEY` exige recifrar ou reconectar contas.
 - Monitorar `background_jobs` com status `dead` e `drive_sync_jobs` com falha.
+
+## Meta (Facebook e Instagram)
+
+Aplique a migração `20261128000004_meta_connections.sql`. Em Meta for Developers, configure o Facebook Login for Business com o retorno HTTPS exato da instalação. Na produção Delta, use `https://saasdelta.vercel.app/api/meta/callback`.
+
+Crie uma configuração com token de usuário e permissões `pages_show_list`, `pages_read_engagement` e `instagram_basic`. Vincule a conta profissional do Instagram à Página no Facebook. Cadastre `META_APP_ID`, `META_APP_SECRET` e `META_LOGIN_CONFIG_ID` na Vercel e faça um novo deploy. A integração usa a chave de criptografia e a credencial Supabase já utilizadas pelo Drive.
+
+Em desenvolvimento, teste com uma conta com função no aplicativo e acesso à Página. Para clientes externos, habilite o modo público e obtenha o acesso avançado exigido pela Meta. Em **Integrações → Conectar conta Meta**, selecione as Páginas. A tela exibe os ativos autorizados na última conexão. Reconecte para atualizar a lista. Desconectar remove a credencial local.

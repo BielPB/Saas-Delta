@@ -34,6 +34,9 @@ const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g
 export function serverEnv() {
   return {
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    metaAppId: clean(process.env.META_APP_ID),
+    metaAppSecret: clean(process.env.META_APP_SECRET),
+    metaConfigId: clean(process.env.META_LOGIN_CONFIG_ID),
     googleClientId: clean(process.env.GOOGLE_CLIENT_ID),
     googleClientSecret: clean(process.env.GOOGLE_CLIENT_SECRET),
     driveTokenKey: clean(process.env.DRIVE_TOKEN_ENCRYPTION_KEY),
@@ -44,6 +47,10 @@ export function serverEnv() {
 }
 
 export const integrations = {
+  meta: () => {
+    const e = serverEnv();
+    return Boolean(e.metaAppId && e.metaAppSecret && e.metaConfigId && e.driveTokenKey && e.serviceRoleKey);
+  },
   drive: () => {
     const e = serverEnv();
     return Boolean(e.googleClientId && e.googleClientSecret && e.driveTokenKey && e.serviceRoleKey);

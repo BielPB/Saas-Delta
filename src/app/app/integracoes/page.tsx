@@ -6,11 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { listClientsLite, listServicesLite } from "@/lib/data";
 import { relative } from "@/lib/format";
 import { Badge, PageHeader, Panel, Table } from "@/components/ui/primitives";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { disconnectMeta } from "./actions";
 import { DriveManager } from "./drive-manager";
 
 export const metadata: Metadata = { title: "Integrações" };
 
 const errors: Record<string, string> = {
+  meta_config: "Configure as credenciais da Meta no servidor para conectar.",
+  meta_cancelado: "A autorização da Meta foi cancelada. Você pode tentar novamente.",
+  meta_vazio: "Nenhuma Página autorizada. Conecte novamente e selecione uma Página que você gerencia.",
+  meta_api: "Não foi possível consultar a Meta. Confira as permissões do aplicativo e tente novamente.",
   permissao: "Você não tem permissão para gerenciar integrações.",
   configuracao: "Google Drive não configurado no servidor (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DRIVE_TOKEN_ENCRYPTION_KEY, SUPABASE_SERVICE_ROLE_KEY).",
   estado: "A sessão de autorização expirou ou não confere. Tente conectar de novo.",
@@ -32,12 +38,18 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     listClientsLite(ctx.workspace.id), listServicesLite(ctx.workspace.id),
   ]);
   const driveReady = integrations.drive();
+  const manageMeta = ctx.can("integrations.manage");
+  const metaReady = integrations.meta();
+  const meta = manageMeta && metaReady
+    ? await createAdminClient().from("meta_connections").select("account_id,account_name,pages,expires_at").eq("workspace_id", ctx.workspace.id).order("account_name")
+    : null;
   return (
     <>
       <PageHeader title="Integrações" description="O Delta Flow lê o Google Drive da agência sem mover, alterar ou expor os arquivos originais." />
       {sp.erro && <p role="alert" className="mb-4 rounded-md bg-[var(--tone-danger-bg)] px-3 py-2 text-sm text-[var(--tone-danger-fg)]">{errors[sp.erro] ?? "Algo deu errado."}</p>}
       {sp.ok === "drive" && <p role="status" className="mb-4 rounded-md bg-[var(--tone-success-bg)] px-3 py-2 text-sm text-[var(--tone-success-fg)]">Google Drive conectado. Agora vincule as pastas aos clientes.</p>}
 
+      {sp.ok === "meta" && <p role="status" className="mb-4 text-sm">Conta Meta conectada. As Páginas autorizadas aparecem abaixo.</p>}
       <DriveManager canManage={ctx.can("integrations.manage")} configured={driveReady}
         connections={(conns ?? []) as never}
         mappings={(maps ?? []).map((m) => ({ ...m, client_name: (m.clients as unknown as { name: string })?.name, service_name: (m.client_services as unknown as { name: string } | null)?.name ?? null })) as never}
@@ -71,8 +83,26 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <Badge className="mt-2">Planejado</Badge>
         </Panel>
         <Panel title={<span className="flex items-center gap-2"><Share2 className="size-4" /> Meta (Instagram/Facebook)</span>}>
-          <p className="text-[13px] text-muted">Fase futura. O controle de agendamento e publicação é manual e auditado nesta versão.</p>
-          <Badge className="mt-2">Planejado</Badge>
+          <p className="text-[13px] text-muted">Conecte as Páginas do Facebook e veja o Instagram profissional vinculado a cada uma.</p>
+          {meta?.error && <p role="alert" className="mt-2 text-sm">Não foi possível carregar as conexões Meta.</p>}
+          {meta?.data?.map((account) => (
+            <div key={account.account_id} className="mt-3 border-t pt-3 text-sm">
+              <strong>{account.account_name}</strong>
+              {account.expires_at && new Date(account.expires_at) <= new Date() && <Badge tone="danger">Autorização expirada</Badge>}
+              <ul className="mt-1 space-y-1">
+                {(account.pages as { id: string; name: string; instagram_business_account?: { username?: string } | null }[]).map((page) => (
+                  <li key={page.id} className="break-words">{page.name}{page.instagram_business_account && (page.instagram_business_account.username ? ` · @${page.instagram_business_account.username}` : " · Instagram vinculado")}</li>
+                ))}
+              </ul>
+              <form action={disconnectMeta}>
+                <input type="hidden" name="account" value={account.account_id} />
+                <button className="mt-2 underline">Desconectar conta</button>
+              </form>
+            </div>
+          ))}
+          {manageMeta && (metaReady
+            ? <a className="mt-3 inline-block text-sm font-medium underline" href="/api/meta/connect">Conectar conta Meta</a>
+            : <Badge className="mt-2">Aguardando configuração</Badge>)}
         </Panel>
       </div>
     </>

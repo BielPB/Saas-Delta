@@ -143,3 +143,13 @@ export async function requestPreview(assetId: string): Promise<ActionResult> {
   revalidatePath("/app/arquivos");
   return { ok: true, message: "Pré-visualização na fila. Assim que pronta, ela aparece no portal do cliente." };
 }
+
+export async function disconnectMeta(form: FormData) {
+  const ctx = await getContext();
+  if (!ctx.can("integrations.manage")) throw new Error("Permissão insuficiente.");
+  const account = z.string().min(1).parse(form.get("account"));
+  const { error } = await createAdminClient().from("meta_connections").delete()
+    .eq("workspace_id", ctx.workspace.id).eq("account_id", account);
+  if (error) throw new Error("Não foi possível desconectar a conta Meta.");
+  revalidatePath("/app/integracoes");
+}
