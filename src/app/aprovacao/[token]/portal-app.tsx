@@ -374,7 +374,7 @@ export function PortalApp({ token, data, media, initialContent }: { initialConte
           {main && (
             <div>
               <SectionLabel>{kindLabel[main.kind] ?? main.title} · {item.format}</SectionLabel>
-              <MediaCard d={main} aspect={item.aspect_ratio} media={media} />
+              <MediaCard priority d={main} aspect={item.aspect_ratio} media={media} />
             </div>
           )}
           <div className="space-y-6">
@@ -538,7 +538,7 @@ function VideoRow({ it, position, total, media, state, decide, onDetails }: {
         {state === "rejected" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--tone-danger-bg)] px-2.5 py-1 text-xs font-bold text-[var(--tone-danger-fg)]"><X className="size-3.5" strokeWidth={3} aria-hidden /> Ajuste pedido</span>}
       </div>
 
-      {main && <MediaCard d={main} aspect={it.aspect_ratio} media={media} />}
+      {main && <MediaCard priority={position === 1} d={main} aspect={it.aspect_ratio} media={media} />}
 
       {(cover?.version || caption?.version) && (
         <details className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
@@ -650,7 +650,7 @@ function Pending({ d }: { d: PortalDeliverable }) {
 }
 
 /** crop: shows the image as the profile grid does (fills the frame), e.g. a 9:16 cover seen as 4:5. */
-function MediaCard({ d, aspect, media, crop }: { d: PortalDeliverable; aspect: string | null; media: Record<string, string>; crop?: boolean }) {
+function MediaCard({ d, aspect, media, crop, priority = false }: { priority?: boolean; d: PortalDeliverable; aspect: string | null; media: Record<string, string>; crop?: boolean }) {
   const [i, setI] = useState(0);
   const assets = d.version?.assets ?? [];
   if (!d.version) return <Pending d={d} />;
@@ -658,7 +658,7 @@ function MediaCard({ d, aspect, media, crop }: { d: PortalDeliverable; aspect: s
     if (d.version.playbackUrl === null) return <p className="rounded-xl border border-border p-4 text-sm text-muted">
       A agência precisa anexar uma versão reproduzível deste vídeo para a avaliação.
     </p>;
-    if (d.version.playbackUrl) return <ReviewPlayer key={d.version.id} src={d.version.playbackUrl} aspect={ratio(aspect)} />;
+    if (d.version.playbackUrl) return <ReviewPlayer priority={priority} key={d.version.id} src={d.version.playbackUrl} aspect={ratio(aspect)} />;
     return d.version.external_url
       ? <LinkEmbed url={d.version.external_url} aspect={d.kind === "cover" ? "4:5" : aspect} audience="client" />
       : <CaptionCard d={d} />;
@@ -668,7 +668,7 @@ function MediaCard({ d, aspect, media, crop }: { d: PortalDeliverable; aspect: s
   const r = !crop && a.width && a.height ? `${a.width} / ${a.height}` : ratio(d.kind === "cover" ? "4:5" : aspect);
   return (
     <div>
-      {a.playbackUrl ? <ReviewPlayer key={a.playbackUrl} src={a.playbackUrl} aspect={r} poster={media[a.thumbnail_path ?? ""]} /> : <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-2xl border border-border bg-black"
+      {a.playbackUrl ? <ReviewPlayer priority={priority} key={a.playbackUrl} src={a.playbackUrl} aspect={r} poster={media[a.thumbnail_path ?? ""]} /> : <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-2xl border border-border bg-black"
         style={{ aspectRatio: r, maxHeight: "72vh", maxWidth: `calc(72vh * (${r}))` }}>
         {assets.length > 1 && <span className="absolute right-3 top-3 z-10 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-bold text-white">{i + 1}/{assets.length}</span>}
         {!url ? (

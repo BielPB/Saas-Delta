@@ -10,7 +10,7 @@ function clock(seconds: number) {
   return (m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : String(m)) + ":" + String(s % 60).padStart(2, "0");
 }
 
-export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: string; poster?: string }) {
+export function ReviewPlayer({ src, aspect, poster, priority }: { priority: boolean; src: string; aspect: string; poster?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -24,6 +24,19 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
   const [speed, setSpeed] = useState(1);
   const [full, setFull] = useState(false);
   const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const element = video.current;
+    if (priority || !element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        element.preload = "metadata";
+        observer.disconnect();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [priority, src]);
 
   function reveal() {
     clearTimeout(timer.current);
@@ -69,7 +82,7 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
   return <div className="review-player" ref={root} data-expanded={expanded} data-idle={hidden && playing && !error}
     onPointerMove={reveal} onPointerDown={reveal} onFocus={reveal} onKeyDown={reveal}>
     <div className="review-screen" style={{ aspectRatio: videoAspect ?? aspect }}>
-      <video ref={video} src={src} poster={poster} playsInline preload="none" controlsList="nodownload noremoteplayback"
+      <video ref={video} src={src} poster={poster} playsInline preload={priority ? "auto" : "none"} controlsList="nodownload noremoteplayback"
         disablePictureInPicture disableRemotePlayback onClick={reveal}
         onPlaying={() => { setPlaying(true); setWaiting(false); reveal(); }}
         onPause={() => { setPlaying(false); setHidden(false); setWaiting(false); clearTimeout(timer.current); }}
