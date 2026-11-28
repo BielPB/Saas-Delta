@@ -2,21 +2,19 @@
   position:relative; display:flex; flex-direction:column; min-width:0; width:100%; overflow:hidden;
   border:1px solid var(--border); border-radius:14px; background:#101214; color:#fff; color-scheme:dark;
 }
-.review-screen { min-height:0; max-height:72svh; background:#08090a; }
-.review-screen video { width:100%; height:100%; display:block; object-fit:contain }
+.review-screen { position:relative; width:100%; min-height:0; max-height:72svh; background:#08090a; }
+.review-screen video { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain; object-position:center }
 .review-controls { flex:none; padding:8px; background:rgb(22 24 27 / 95%); }
 .review-player[data-idle=true] .review-controls { opacity:0; pointer-events:none }
-.review-progress,.review-tools { display:flex; align-items:center; gap:4px }
-.review-progress { gap:8px; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.review-progress { display:flex; align-items:center; gap:8px; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .review-progress input { min-width:0; flex:1 }
-.review-tools { flex-wrap:wrap; justify-content:space-between }
+.review-tools { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; gap:4px }
 .review-controls input { accent-color:var(--accent); cursor:pointer }
-.review-tools input { width:clamp(42px,12%,80px) }
 .review-tools button,.review-tools select { min-height:36px; padding:4px; border-radius:6px; color:inherit; }
 .review-tools button { display:inline-flex; align-items:center; justify-content:center; min-width:28px }
 .review-tools svg { width:16px; height:16px }
 .review-tools small { font-size:10px }
-.review-tools select { background:#25282a; font-size:13px }
+.review-tools select { justify-self:center; max-width:100%; background:#25282a; font-size:13px }
 .review-controls p { font-size:.8rem; margin:0 0 6px }
 .review-player:is(:fullscreen,[data-expanded=true]) { width:100%; height:100%; border:0; border-radius:0 }
 .review-player[data-expanded=true] { position:fixed; inset:0; z-index:100; height:100dvh }

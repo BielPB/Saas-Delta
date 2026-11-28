@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Expand, Loader2, Minimize, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
+import { Expand, Loader2, Minimize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import "./review-player.css";
 
 function clock(seconds: number) {
@@ -20,8 +20,7 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
   const [error, setError] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
+  const [videoAspect, setVideoAspect] = useState<string>();
   const [speed, setSpeed] = useState(1);
   const [full, setFull] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -69,7 +68,7 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
   }
   return <div className="review-player" ref={root} data-expanded={expanded} data-idle={hidden && playing && !error}
     onPointerMove={reveal} onPointerDown={reveal} onFocus={reveal} onKeyDown={reveal}>
-    <div className="review-screen" style={{ aspectRatio: aspect }}>
+    <div className="review-screen" style={{ aspectRatio: videoAspect ?? aspect }}>
       <video ref={video} src={src} poster={poster} playsInline preload="none" controlsList="nodownload noremoteplayback"
         disablePictureInPicture disableRemotePlayback onClick={reveal}
         onPlaying={() => { setPlaying(true); setWaiting(false); reveal(); }}
@@ -78,7 +77,10 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
         onError={() => { setError(true); setWaiting(false); setPlaying(false); }}
         onDurationChange={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
         onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
-        onVolumeChange={e => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }} />
+        onResize={e => {
+          const { videoWidth, videoHeight } = e.currentTarget;
+          if (videoWidth && videoHeight) setVideoAspect(`${videoWidth} / ${videoHeight}`);
+        }} />
     </div>
     <div className="review-controls" role="group" aria-label="Controles do vídeo">
       {error && <p role="alert">Não foi possível reproduzir este vídeo. Tente novamente ou avise a agência.</p>}
@@ -93,9 +95,6 @@ export function ReviewPlayer({ src, aspect, poster }: { src: string; aspect: str
         </button>
         <button type="button" aria-label="Retroceder 10 segundos" disabled={!duration} onClick={() => seek(video.current!.currentTime - 10)}><RotateCcw/><small>10</small></button>
         <button type="button" aria-label="Avançar 10 segundos" disabled={!duration} onClick={() => seek(video.current!.currentTime + 10)}><RotateCw/><small>10</small></button>
-        <button type="button" aria-label={muted ? "Ativar som" : "Silenciar"} onClick={() => { video.current!.muted = !muted; }}>{muted || volume === 0 ? <VolumeX/> : <Volume2/>}</button>
-        <input type="range" aria-label="Volume" min="0" max="1" step=".05" value={muted ? 0 : volume}
-          onChange={e => { video.current!.volume = Number(e.target.value); video.current!.muted = false; }}/>
         <select aria-label="Velocidade de reprodução" value={speed} onChange={e => { const rate = Number(e.target.value); video.current!.playbackRate = rate; setSpeed(rate); }}>
           {[0.5, 1, 1.5, 2].map(n => <option key={n} value={n}>{n}×</option>)}
         </select>
