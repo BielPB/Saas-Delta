@@ -9,19 +9,19 @@
    Lime is reserved for the primary action, focus and "ready" highlights.
    ============================================================================= */
 :root {
-  --bg: #fafafa;
+  --bg: #f5f6f4;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #ececee;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --fg: #171717;
-  --fg-muted: #5f5f66;      /* 6.1:1 on white */
-  --fg-subtle: #8a8a93;
+  --surface-2: #f0f2ee;
+  --surface-3: #e8ebe6;
+  --border: #e1e4de;
+  --border-strong: #cdd2c9;
+  --fg: #191c18;
+  --fg-muted: #5d655a;
+  --fg-subtle: #697165;
   --accent: #c6ff34;        /* lime */
   --accent-fg: #171717;     /* carbon on lime: 16.8:1 */
   --accent-soft: #f2ffd1;
-  --accent-ink: #3f5a00;    /* lime-family text readable on light surfaces */
+  --accent-ink: #446000;    /* lime-family text readable on light surfaces */
   --ring: #171717;
   --overlay: rgb(10 10 10 / 0.45);
 
@@ -31,7 +31,7 @@
   --tone-warning-bg: #fff4e0;  --tone-warning-fg: #9a5b00;
   --tone-danger-bg: #ffecec;   --tone-danger-fg: #b42318;
   --tone-success-bg: #e8f8ee;  --tone-success-fg: #13703a;
-  --tone-accent-bg: #f2ffd1;   --tone-accent-fg: #3f5a00;
+  --tone-accent-bg: #f2ffd1;   --tone-accent-fg: #446000;
 
   --radius-sm: 4px;
   --radius-md: 6px;

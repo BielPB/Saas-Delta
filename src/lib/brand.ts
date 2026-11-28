@@ -25,6 +25,7 @@ const contrast = (a: RGB, b: RGB) => {
 const WHITE: RGB = [255, 255, 255];
 const BLACK: RGB = [0, 0, 0];
 const CARBON: RGB = [23, 23, 23];
+const PAGE_LIGHT: RGB = [245, 246, 244]; // --bg in the light theme
 const PAGE_DARK: RGB = [20, 20, 20]; // --surface in the dark theme
 
 /** Moves `c` toward `to` in small steps until it reaches `min` contrast against `bg`. */
@@ -41,7 +42,7 @@ export function brandCss(raw: string | null | undefined): string {
   const fg = (bg: RGB) => (contrast(bg, WHITE) >= contrast(bg, CARBON) ? "#ffffff" : "#171717");
 
   // Light theme
-  const lightInk = until(c, BLACK, WHITE, 4.5);
+  const lightInk = until(c, BLACK, PAGE_LIGHT, 4.5);
   const lightSoft = mix(c, WHITE, 0.88);
   // Dark theme: the button keeps the brand color but never sinks into the background.
   const darkAccent = until(c, WHITE, PAGE_DARK, 3);
