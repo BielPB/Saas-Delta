@@ -15,7 +15,7 @@ Tudo em contas da Delta (código no GitHub privado, Supabase, Vercel, Google Clo
 ## 2. Google Cloud (Drive)
 1. Ative a Google Drive API.
 2. Tela de consentimento OAuth (externa); escopos `openid`, `email`, `drive.readonly`. `drive.readonly` é escopo restrito: para uso fora da própria organização Google o app precisa passar pela verificação do Google.
-3. Credencial "Aplicativo da Web", redirect `https://app.deltaflow.com.br/api/drive/callback`.
+3. Em Google Auth Platform → Clientes, abra o cliente do tipo **Aplicativo da Web** que corresponde a `GOOGLE_CLIENT_ID`. Adicione `https://saasdelta.vercel.app/api/drive/callback` aos **URIs de redirecionamento autorizados**. Para cada domínio adicional usado para iniciar a conexão, cadastre também o endereço exato desse domínio seguido de `/api/drive/callback`, sem barra final.
 4. Gere a chave de cifra: `openssl rand -base64 32` → `DRIVE_TOKEN_ENCRYPTION_KEY` (guarde em cofre; perdê-la exige reconectar o Drive).
 
 ## 2b. Google Agenda (por pessoa)
