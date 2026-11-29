@@ -11,12 +11,22 @@ import { ScheduleCalendar } from "@/components/ui/schedule-calendar";
 import { fromLocalInput, toLocalInput } from "@/lib/format";
 import { formatGroups } from "@/lib/post-status";
 
+// Keep PostgREST filters within URL limits even for busy months.
+async function lookupIds<T>(ids: string[], query: (batch: string[]) => PromiseLike<{ data: T[] | null }>) {
+  const rows: T[] = [];
+  for (let offset = 0; offset < ids.length; offset += 50) {
+    const { data } = await query(ids.slice(offset, offset + 50));
+    if (data) rows.push(...data);
+  }
+  return rows;
+}
+
 /**
- * "Agenda" strip: the next 7 days from the person's Google Agenda.
+ * "Agenda" strip: the selected calendar month from the person's Google Agenda.
  * Others' agendas show only when they chose to share; private events show as "Ocupado".
  * Visiting your own page also keeps your agenda in sync (at most every 10 minutes).
  */
-export async function AgendaStrip({ ws, uid, isSelf, tz, origin }: { ws: string; uid: string; isSelf: boolean; tz: string; origin: string }) {
+export async function AgendaStrip({ ws, uid, isSelf, tz, origin, month }: { month?: string; ws: string; uid: string; isSelf: boolean; tz: string; origin: string }) {
   if (!integrations.calendar()) return null;
   const admin = createAdminClient();
   const { data: conn } = await admin.from("calendar_connections").select("id, status, share_with_team, last_synced_at").eq("workspace_id", ws).eq("user_id", uid).maybeSingle();
@@ -36,28 +46,32 @@ export async function AgendaStrip({ ws, uid, isSelf, tz, origin }: { ws: string;
 
   const today = toLocalInput(new Date().toISOString(), tz).slice(0, 10);
   // Advance calendar dates before converting local midnight to instants (including DST).
-  const dates = Array.from({ length: 8 }, (_, i) => new Date(Date.parse(today) + i * 864e5));
+  const period = typeof month === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month) ? month : today.slice(0, 7);
+  const first = new Date(period + "-01T00:00:00Z");
+  const end = new Date(first);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  const length = (end.getTime() - first.getTime()) / 864e5;
+  const dates = Array.from({ length: length + 1 }, (_, i) => new Date(first.getTime() + i * 864e5));
   const isoDates = dates.map(date => date.toISOString().slice(0, 10));
   const bounds = isoDates.map(date => fromLocalInput(`${date}T00:00`, tz)!);
   let events: GEvent[] = [];
   let failed = false;
   try {
-    events = await listEvents(await calendarToken(conn.id as string), bounds[0], bounds[7]);
+    events = await listEvents(await calendarToken(conn.id as string), bounds[0], bounds[length]);
   } catch { failed = true; }
 
   // Events Delta Flow created point back to the task / post; other events open in Google Agenda.
   const visibleIds = events.filter((e) => isSelf || !["private", "confidential"].includes(e.visibility ?? "")).map((e) => e.id);
-  const { data: links } = visibleIds.length
-    ? await admin.from("calendar_event_links").select("google_event_id, source_type, source_id").eq("connection_id", conn.id as string).in("google_event_id", visibleIds)
-    : { data: [] };
+  const links = await lookupIds(visibleIds, batch => admin.from("calendar_event_links")
+    .select("google_event_id, source_type, source_id").eq("connection_id", conn.id as string).in("google_event_id", batch));
   const linkByEvent = new Map(((links ?? []) as Array<{ google_event_id: string; source_type: string; source_id: string }>).map((l) => [l.google_event_id, l]));
   const linked = [...linkByEvent.values()];
   const postIds = linked.filter((l) => l.source_type === "post").map((l) => l.source_id);
   const taskIds = linked.filter((l) => l.source_type === "task").map((l) => l.source_id);
   const sb = await createClient();
-  const [{ data: posts }, { data: tasks }] = await Promise.all([
-    postIds.length ? sb.from("content_items").select("id, client_id, planned_publish_at, created_at, briefing, content_formats(key)").eq("workspace_id", ws).in("id", postIds) : { data: [] },
-    taskIds.length ? sb.from("tasks").select("id, description").eq("workspace_id", ws).in("id", taskIds) : { data: [] },
+  const [posts, tasks] = await Promise.all([
+    lookupIds(postIds, batch => sb.from("content_items").select("id, client_id, planned_publish_at, created_at, briefing, content_formats(key)").eq("workspace_id", ws).in("id", batch)),
+    lookupIds(taskIds, batch => sb.from("tasks").select("id, description").eq("workspace_id", ws).in("id", batch)),
   ]);
   const notes = new Map<string, string | null>([
     ...(posts ?? []).map((p) => [p.id, p.briefing] as const),
@@ -79,7 +93,7 @@ export async function AgendaStrip({ ws, uid, isSelf, tz, origin }: { ws: string;
   };
 
   const time = (iso: string) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  const days = dates.slice(0, 7).map((date, i) => {
+  const days = dates.slice(0, -1).map((date, i) => {
     const iso = isoDates[i];
     const list = events.filter(e => {
       if (e.start.date) return e.start.date <= iso && (e.end.date ? iso < e.end.date : iso === e.start.date);
@@ -90,13 +104,13 @@ export async function AgendaStrip({ ws, uid, isSelf, tz, origin }: { ws: string;
     });
     const label = date.toLocaleDateString("pt-BR", { dateStyle: "full", timeZone: "UTC" });
     return {
-      iso, label, weekday: date.toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" }).replace(".", ""),
+      iso, label,
       month: date.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }),
       count: list.length,
       events: list.map((e, index) => <EventItem key={index} e={e} isSelf={isSelf} day={label} time={time} target={target} />),
     };
   });
-  return <ScheduleCalendar key={`${uid}-${today}`} days={days} failed={failed}/>;
+  return <ScheduleCalendar key={`${uid}-${today}-${period}`} today={today} days={days} failed={failed}/>;
 }
 
 function EventItem({ e, isSelf, day, time, target }: {

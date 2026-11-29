@@ -60,9 +60,17 @@ async function call(token: string, url: string, init: RequestInit = {}) {
 
 export async function listEvents(token: string, timeMin: string, timeMax: string): Promise<GEvent[]> {
   const p = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", orderBy: "startTime", maxResults: "150" });
-  const res = await call(token, `${BASE}?${p}`);
-  if (!res.ok) throw new Error(`calendar_list_${res.status}`);
-  return ((await res.json()) as { items?: GEvent[] }).items?.filter((e) => e.status !== "cancelled") ?? [];
+  const events: GEvent[] = [];
+  let next: string | undefined;
+  do {
+    if (next) p.set("pageToken", next);
+    const res = await call(token, `${BASE}?${p}`);
+    if (!res.ok) throw new Error(`calendar_list_${res.status}`);
+    const page = await res.json() as { items?: GEvent[]; nextPageToken?: string };
+    events.push(...(page.items ?? []).filter(e => e.status !== "cancelled"));
+    next = page.nextPageToken;
+  } while (next);
+  return events;
 }
 
 export interface EventBody { summary: string; description: string; start: { dateTime: string }; end: { dateTime: string } }

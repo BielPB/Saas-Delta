@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Minhas demandas" };
 type Row = ContentRow & { work_status: string; editor_id: string | null };
 const DAY = 864e5;
 
-export default async function MyWorkPage({ searchParams }: { searchParams: Promise<{ f?: string; cliente?: string; ordem?: string; pessoa?: string }> }) {
+export default async function MyWorkPage({ searchParams }: { searchParams: Promise<{ f?: string; cliente?: string; ordem?: string; pessoa?: string; mes?: string }> }) {
   const ctx = await getContext();
   const sp = await searchParams;
   const sb = await createClient();
@@ -93,7 +93,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
 
       <div className="demand-overview-width">
         <Suspense fallback={<div className="skeleton mb-5 h-36 rounded-xl" aria-hidden />}>
-          <AgendaStrip ws={ws} uid={uid} isSelf={uid === ctx.user.id} tz={ctx.workspace.timezone} origin={origin} />
+          <AgendaStrip month={sp.mes} ws={ws} uid={uid} isSelf={uid === ctx.user.id} tz={ctx.workspace.timezone} origin={origin} />
         </Suspense>
       </div>
 
