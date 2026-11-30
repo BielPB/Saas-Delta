@@ -28,3 +28,15 @@ it("does not retry a rejected monthly operation through another RPC", async () =
   expect(table).not.toHaveBeenCalled();
   expect(rpc).toHaveBeenCalledTimes(1);
 });
+
+it("moves to the chosen local day and keeps the local posting time", async () => {
+  read.in.mockResolvedValueOnce({ data: [{ id: post, title: "Reel", planned_publish_at: "2026-12-14T01:30:00Z", publication_status: "draft" }] });
+  rpc.mockResolvedValueOnce({ error: null });
+  expect(await changePostsMonth(client, [post], "2026-12", "2027-02", null, 10)).toMatchObject({ ok: true });
+  expect(rpc).toHaveBeenCalledWith("move_publication", { p_content: post, p_at: "2027-02-11T01:30:00.000Z" });
+});
+
+it("rejects an impossible destination day before moving any post", async () => {
+  expect(await changePostsMonth(client, [post], "2026-12", "2027-02", null, 29)).toMatchObject({ ok: false });
+  expect(rpc).not.toHaveBeenCalled();
+});

@@ -11,6 +11,7 @@ import { postStatusMeta, type PostStatusKey } from "@/lib/post-status";
 import { cn } from "@/lib/utils";
 import { createPost, deleteClientPost } from "./post-actions";
 import { changePostsMonth } from "./client-actions";
+import { MoveDatePicker } from "./move-date-picker";
 import { BulkVideoDialog } from "./bulk-video-dialog";
 import { VideoApprovalButton } from "./video-approval";
 
@@ -65,6 +66,7 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
 
   const [selection, setSelection] = useState<string[] | null>(null);
   const [destination, setDestination] = useState("");
+  const [day, setDay] = useState<number | null>(null);
   const [moving, startMove] = useTransition();
   const source = defaultDate.slice(0, 7);
 
@@ -72,15 +74,16 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
     const next = new Date(source + "-01T12:00:00Z");
     next.setUTCMonth(next.getUTCMonth() + 1);
     setDestination(next.toISOString().slice(0, 7));
+    setDay(null);
     setSelection([]);
   }
 
   const selectedIds = shown.filter(post => selection?.includes(post.id)).map(post => post.id);
 
   function moveSelected() {
-    if (!selectedIds.length || !destination || destination === source) return;
+    if (!selectedIds.length || !destination || (destination === source && day === null)) return;
     startMove(async () => {
-      const result = await changePostsMonth(clientId, selectedIds, source, destination, null);
+      const result = await changePostsMonth(clientId, selectedIds, source, destination, null, day);
       if (!result.ok) { toast.error(result.error); return; }
       toast.success(result.data === 1 ? "Post movido." : `${result.data} posts movidos.`);
       setSelection(null);
@@ -120,12 +123,10 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
             <input type="checkbox" checked={shown.length > 0 && shown.every(p => selection.includes(p.id))}
               onChange={e => setSelection(e.target.checked ? shown.map(p => p.id) : [])} /> Selecionar todos
           </label>
-          <label className="flex max-w-full flex-wrap items-center gap-2 text-sm">Mês de destino
-            <Input className="w-auto max-w-full" type="month" value={destination} onChange={e => setDestination(e.target.value)} />
-          </label>
+          <MoveDatePicker month={destination} day={day} onMonth={setDestination} onDay={setDay} />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" onClick={() => setSelection(null)}>Cancelar</Button>
-            <Button size="sm" variant="primary" disabled={!selectedIds.length || !destination || destination === source}
+            <Button size="sm" variant="primary" disabled={!selectedIds.length || !destination || (destination === source && day === null)}
               onClick={moveSelected}>{moving ? "Movendo…" : `Mover (${selectedIds.length})`}</Button>
           </div>
         </fieldset>

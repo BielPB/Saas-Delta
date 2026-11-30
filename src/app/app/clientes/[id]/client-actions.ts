@@ -4,6 +4,7 @@ import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fail, friendlyError, type ActionResult } from "@/lib/errors";
 import { isUuid } from "@/lib/utils";
+import { fromLocalInput, toLocalInput } from "@/lib/format";
 import { onboardingOf, profileFields, type OnboardingItem } from "@/lib/client-sheet";
 
 export async function saveOnboarding(clientId: string, items: OnboardingItem[]): Promise<ActionResult> {
@@ -49,10 +50,9 @@ export async function monthChoices(clientId: string, ym: string): Promise<Action
   }
 }
 
-// Older installations already have the calendar's move_publication RPC. Use it only
-// when PostgREST explicitly reports that the monthly operation is unavailable.
+// Reuse calendar scheduling for explicit dates and installations without the monthly RPC.
 async function moveWithCalendar(sb: Awaited<ReturnType<typeof createClient>>, workspaceId: string,
-  clientId: string, ids: string[], source: string, target: string, canSchedule: boolean): Promise<ActionResult<number>> {
+  clientId: string, ids: string[], source: string, target: string, canSchedule: boolean, day: number | null = null, timezone?: string): Promise<ActionResult<number>> {
   const moves: Array<{ id: string; at: string; title: string }> = [];
   const lastDay = new Date(target + "-01T00:00:00Z");
   lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
@@ -68,6 +68,13 @@ async function moveWithCalendar(sb: Awaited<ReturnType<typeof createClient>>, wo
       if (at.toISOString().slice(0, 7) !== source) return fail("Um dos posts já mudou de mês. Atualize a grade.");
       if (["published", "cancelled"].includes(post.publication_status)) return fail(`“${post.title}” já foi publicado ou cancelado. Remova-o da seleção.`);
       if (post.publication_status === "scheduled" && !canSchedule) return fail("Você precisa de permissão para reagendar os posts agendados desta seleção.");
+      if (day !== null) {
+        const time = toLocalInput(at.toISOString(), timezone).slice(11);
+        const planned = fromLocalInput(`${target}-${String(day).padStart(2, "0")}T${time}`, timezone);
+        if (!planned) return fail("Data de destino inválida.");
+        moves.push({ id: post.id, at: planned, title: post.title });
+        continue;
+      }
       at.setUTCFullYear(lastDay.getUTCFullYear(), lastDay.getUTCMonth(), Math.min(lastDay.getUTCDate(), at.getUTCDate()));
       moves.push({ id: post.id, at: at.toISOString(), title: post.title });
     }
@@ -84,11 +91,19 @@ async function moveWithCalendar(sb: Awaited<ReturnType<typeof createClient>>, wo
   return { ok: true, data: moved };
 }
 
-export async function changePostsMonth(clientId:string, ids:string[], source:string, target:string, batch:string|null): Promise<ActionResult<number>> {
+export async function changePostsMonth(clientId:string, ids:string[], source:string, target:string, batch:string|null, day:number|null = null): Promise<ActionResult<number>> {
   const ctx = await getContext();
   if (!ctx.can("contents.manage")) return fail("Você não tem permissão para alterar o mês dos posts.");
-  if (!isUuid(clientId) || !validMonth(source) || !validMonth(target) || source === target || !ids.length || !ids.every(isUuid)) return fail("Confira o mês e a seleção.");
+  if (!isUuid(clientId) || !validMonth(source) || !validMonth(target) || (source === target && day === null) || !ids.length || !ids.every(isUuid)) return fail("Confira o mês e a seleção.");
   const sb = await createClient();
+  if (day !== null) {
+    const end = new Date(target + "-01T12:00:00Z");
+    end.setUTCMonth(end.getUTCMonth() + 1, 0);
+    if (batch !== null || !Number.isInteger(day) || day < 1 || day > end.getUTCDate()) return fail("Escolha um dia válido no calendário.");
+    const result = await moveWithCalendar(sb, ctx.workspace.id, clientId, ids, source, target, ctx.can("publications.manage"), day, ctx.workspace.timezone);
+    if (result.ok) revalidatePath("/app", "layout");
+    return result;
+  }
   const {data,error} = await sb.rpc("change_posts_month",{p_ws:ctx.workspace.id,p_client:clientId,p_ids:ids,p_source:source+"-01",p_target:target+"-01",p_batch:batch});
   if (error?.code === "PGRST202" || (error?.code === "42703" && error.message.includes("deleted_at"))) {
     if (batch !== null) return fail("A duplicação depende da atualização do planejamento mensal no Supabase.");
