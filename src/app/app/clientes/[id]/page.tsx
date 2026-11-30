@@ -22,7 +22,8 @@ import { ClientStatusActions, ClientTeam, ServicesManager, TargetsManager } from
 import { PostGrid, type GridPost } from "./post-grid";
 import { PostDrawer } from "./post-drawer";
 import { FeedApproval, type FeedTile } from "./feed-approval";
-import { DuplicateMonth, OnboardingBar, ProfileForm } from "./client-sheet";
+import { MonthOperation, UndoCopies } from "./month-operations";
+import { OnboardingBar, ProfileForm } from "./client-sheet";
 import { ClientLogo } from "./client-logo";
 import { DownloadMonth } from "./download-month";
 import { onboardingOf } from "@/lib/client-sheet";
@@ -65,6 +66,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     listFormats(ctx.workspace.id),
     loadNextDelivery(ctx.workspace.id, id),
   ]);
+  const batches = isGrid && ctx.can("contents.delete") ? await sb.from("month_copy_batches")
+    .select("id,source_month,target_month,created_at,copy_ids").eq("workspace_id",ctx.workspace.id).eq("client_id",id)
+    .is("undone_at",null).or(`source_month.eq.${month},target_month.eq.${month}`).order("created_at",{ascending:false}) : null;
   const tabHref = (t: Tab, extra: Record<string, string> = {}) => {
     const p = new URLSearchParams({ aba: t, mes: ym, ...extra });
     return `/app/clientes/${id}?${p}`;
@@ -120,8 +124,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             <span className="min-w-32 text-center text-[13px] font-semibold">{monthLabel(ym)}</span>
             <Link href={tabHref(tab, { mes: shiftMonth(ym, 1) })} aria-label="Próximo mês" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link>
           </nav>
+          {Boolean(batches?.data?.length) && <UndoCopies clientId={id} batches={batches!.data!.map(b => ({id:b.id,source:b.source_month,target:b.target_month,created:b.created_at,count:b.copy_ids.length}))} />}
           {(isGrid || tab === "aprovacoes") && <DownloadMonth clientId={id} ym={ym} fileName={`${String(client.name).toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "cliente"}-${ym}.zip`} />}
-          {isGrid && ctx.can("contents.manage") && <DuplicateMonth clientId={id} ym={ym} monthLabel={monthLabel(ym)} nextLabel={monthLabel(shiftMonth(ym, 1))} />}
+          {isGrid && ctx.can("contents.manage") && <MonthOperation key={id+ym+tab} clientId={id} ym={ym} tab={tab} />}
         </div>
       )}
       {(isGrid || tab === "visao") && <OnboardingBar clientId={id} items={onboardingOf(client.onboarding)} canEdit={canManage} />}

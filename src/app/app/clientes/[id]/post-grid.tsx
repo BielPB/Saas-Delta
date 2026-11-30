@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { postStatusMeta, type PostStatusKey } from "@/lib/post-status";
 import { cn } from "@/lib/utils";
 import { createPost, deleteClientPost } from "./post-actions";
+import { MonthOperation } from "./month-operations";
 import { BulkVideoDialog } from "./bulk-video-dialog";
 import { VideoApprovalButton } from "./video-approval";
 
@@ -79,8 +80,9 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
         </div>
         {(canCreate || canSendVideos) && (
           <div className="flex flex-wrap items-center gap-2">
+            {canCreate && posts.length > 0 && <MonthOperation key={baseHref} clientId={clientId} ym={defaultDate.slice(0,7)} tab={label.toLowerCase()} posts={shown} />}
             {canSendVideos && <VideoApprovalButton clientId={clientId} clientName={video!.clientName} ym={video!.ym} contentIds={openVideos} />}
-            {canCreate && videoFormats.length > 0 && <Button size="sm" onClick={() => setBulk(true)}><Link2 /> Vários vídeos por link</Button>}
+            {canCreate && formats.length > 0 && <Button size="sm" onClick={() => setBulk(true)}><Link2 /> {label === "Posts" ? "Vários posts por link" : "Vários vídeos por link"}</Button>}
             {canCreate && <Button size="sm" variant="primary" onClick={() => setCreating(true)}><Plus /> Novo {label === "Stories" ? "story" : label === "Reels" ? "reels" : "post"}</Button>}
           </div>
         )}
@@ -134,7 +136,7 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
         description={`“${removing.title}” será removido deste cliente e dos links de aprovação.`}
         footer={<><Button disabled={deleting} onClick={() => setRemoving(null)}>Cancelar</Button>
           <Button variant="danger" disabled={deleting} onClick={confirmDelete}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}><p className="text-sm text-muted">Esta ação não pode ser desfeita pelo CRM.</p></Dialog>}
-      {bulk && <BulkVideoDialog clientId={clientId} formats={videoFormats} services={services} defaultDate={defaultDate} onClose={() => setBulk(false)} />}
+      {bulk && <BulkVideoDialog clientId={clientId} posts={label === "Posts"} formats={label === "Posts" ? formats : videoFormats} services={services} defaultDate={defaultDate} onClose={() => setBulk(false)} />}
       {creating && <NewPostDialog clientId={clientId} formats={formats} services={services} defaultDate={defaultDate} onClose={() => setCreating(false)} hrefBase={baseHref} />}
     </section>
   );

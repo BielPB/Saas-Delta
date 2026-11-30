@@ -1,13 +1,12 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, ChevronDown, Copy, Loader2, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/form";
-import { Dialog, useToast } from "@/components/ui/overlay";
+import { useToast } from "@/components/ui/overlay";
 import { profileFields, type OnboardingItem } from "@/lib/client-sheet";
 import { cn } from "@/lib/utils";
-import { duplicateMonth, saveOnboarding, saveProfile } from "./client-actions";
+import { saveOnboarding, saveProfile } from "./client-actions";
 
 /** "Etapas de onboarding x/9": checklist chips under the client header. */
 export function OnboardingBar({ clientId, items, canEdit }: { clientId: string; items: OnboardingItem[]; canEdit: boolean }) {
@@ -87,33 +86,3 @@ export function ProfileForm({ clientId, initial, canEdit }: { clientId: string; 
     </form>
   );
 }
-
-/** "Duplicar mês": copy this month's posts to the next one. */
-export function DuplicateMonth({ clientId, ym, monthLabel, nextLabel }: { clientId: string; ym: string; monthLabel: string; nextLabel: string }) {
-  const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
-  const toast = useToast();
-  const router = useRouter();
-  const run = () => start(async () => {
-    const r = await duplicateMonth(clientId, ym);
-    if (!r.ok) { toast.error(r.error); return; }
-    toast.success(r.message ?? "Mês duplicado.");
-    setOpen(false);
-    router.push(`/app/clientes/${clientId}?aba=posts&mes=${r.data!.target}`);
-  });
-  return (
-    <>
-      <Button size="sm" onClick={() => setOpen(true)}><Copy /> Duplicar mês</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} size="sm" title={`Duplicar ${monthLabel} para ${nextLabel}?`}
-        description="Cria uma cópia de cada post do mês no mês seguinte, para usar como ponto de partida."
-        footer={<><Button onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" disabled={pending} onClick={run}>{pending ? <Loader2 className="animate-spin" /> : <Copy />} Duplicar</Button></>}>
-        <ul className="space-y-1.5 text-sm text-muted">
-          <li>• Copia título, formato, subdivisão e briefing; a data vai para o mesmo dia do mês seguinte.</li>
-          <li>• Os posts novos começam em <strong className="text-fg">Roteiro</strong>, sem arquivos nem legenda.</li>
-          <li>• Os posts de {monthLabel} não mudam.</li>
-        </ul>
-      </Dialog>
-    </>
-  );
-}
-

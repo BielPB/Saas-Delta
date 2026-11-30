@@ -613,3 +613,32 @@ describe("Dashboard por cliente e exclusão de post", () => {
     expect(await as(a.owner,q => q("select id from content_items where id=$1",[content]))).toHaveLength(0);
   });
 });
+
+describe("Planejamento mensal em lote", () => {
+  it("move o original, duplica a seleção uma vez e desfaz apenas as cópias daquele lote", async () => {
+    const post = await createReels(a);
+    await as(a.manager,q => q("update content_items set planned_publish_at='2027-01-31T14:30:00Z' where id=$1",[post]));
+    const change = (ids:string[],src:string,dst:string,batch:string|null) => as(a.manager,q => rpc(q,"change_posts_month",[a.ws,a.clientA,ids,src,dst,batch]));
+    await expectDbError(change([post,a.clientB],"2027-01-01","2027-02-01",null),"stale_version");
+    await change([post],"2027-01-01","2027-02-01",null);
+    const date = await as(a.manager,q => q("select planned_publish_at::text as d from content_items where id=$1",[post]));
+    expect(date[0].d).toContain("2027-02-28 14:30");
+    const batch = crypto.randomUUID();
+    for (let i=0;i<2;i++) expect(await change([post],"2027-02-01","2027-03-01",batch)).toBe(1);
+    const copies = await as(a.manager,q=>q("select copy_ids from month_copy_batches where id=$1",[batch]));
+    const copyIds = copies[0].copy_ids as string[];
+    expect(copyIds).toHaveLength(1);
+    expect(await as(a.owner,q=>rpc(q,"undo_month_copy",[a.ws,a.clientA,batch]))).toBe(1);
+    expect(await as(a.owner,q=>q("select id from content_items where id=any($1)",[[post,...copyIds]]))).toEqual([{id:post}]);
+  });
+
+  it("cria um post e uma versão da arte para cada link",async()=>{
+    const result = await as(a.manager,async q=>{
+      const [format] = await q("select id from content_formats where workspace_id=$1 and key='static_post'",[a.ws]);
+      const items = [1,2].map(i=>({title:"Arte em lote "+i,url:`https://example.org/arte${i}.png`}));
+      await rpc(q,"create_linked_posts",[a.ws,a.clientA,format.id,"2027-01-05",JSON.stringify(items)]);
+      return q("select v.external_url from content_items c join deliverables d on d.content_id=c.id join deliverable_versions v on v.id=d.current_version_id where c.workspace_id=$1 and c.client_id=$2 and c.title like 'Arte em lote %' and d.kind='image' order by c.title",[a.ws,a.clientA]);
+    });
+    expect(result.map(r=>r.external_url)).toEqual(["https://example.org/arte1.png","https://example.org/arte2.png"]);
+  });
+});

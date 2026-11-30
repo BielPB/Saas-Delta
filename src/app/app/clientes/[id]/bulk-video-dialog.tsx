@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
 import { linkThumbnail } from "@/lib/media-link";
-import { createPostsFromLinks, scanVideoLinks } from "./bulk-actions";
+import { createPostsFromLinks, scanMediaLinks } from "./bulk-actions";
 
 type Row = { url: string; title: string; serviceId: string };
 
@@ -16,9 +16,9 @@ const titleFrom = (name: string) => name.replace(/\.[A-Za-z0-9]{2,5}$/, "").repl
  * "Vários vídeos por link": paste one Drive folder link (or several video links), pick the
  * subdivision of each video and create one post per video with its link already attached.
  */
-export function BulkVideoDialog({ clientId, formats, services, defaultDate, onClose }: {
+export function BulkVideoDialog({ clientId, formats, services, defaultDate, onClose, posts = false }: {
   clientId: string; formats: Array<{ id: string; name: string }>; services: Array<{ id: string; name: string }>;
-  defaultDate: string; onClose: () => void;
+  defaultDate: string; posts?:boolean; onClose: () => void;
 }) {
   const [text, setText] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -30,7 +30,7 @@ export function BulkVideoDialog({ clientId, formats, services, defaultDate, onCl
   const router = useRouter();
 
   const scan = () => start(async () => {
-    const r = await scanVideoLinks(clientId, text);
+    const r = await scanMediaLinks(clientId, text, posts);
     if (!r.ok) { toast.error(r.error); return; }
     setRows(r.data!.videos.map((v) => ({ url: v.url, title: titleFrom(v.name), serviceId: "" })));
     setNote(r.data!.note);
@@ -39,7 +39,7 @@ export function BulkVideoDialog({ clientId, formats, services, defaultDate, onCl
   const create = () => start(async () => {
     if (!rows?.length) return;
     const r = await createPostsFromLinks({
-      clientId, formatId: format, plannedAt: date || null,
+      clientId, posts, formatId: format, plannedAt: date || null,
       items: rows.map((x) => ({ url: x.url, title: x.title, serviceId: x.serviceId || null })),
     });
     if (!r.ok) { toast.error(r.error); return; }
@@ -52,19 +52,19 @@ export function BulkVideoDialog({ clientId, formats, services, defaultDate, onCl
 
   if (!rows) {
     return (
-      <Dialog open onClose={onClose} size="md" title="Vários vídeos por link"
-        description="Cole o link da pasta do Google Drive com os vídeos. Cada vídeo vira um post, já com o vídeo anexado."
+      <Dialog open onClose={onClose} size="md" title={posts ? "Vários posts por link" : "Vários vídeos por link"}
+        description={posts ? "Cole links das artes ou uma pasta de imagens do Google Drive. Cada arquivo vira um post." : "Cole o link da pasta do Google Drive com os vídeos. Cada vídeo vira um post."}
         footer={<>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" disabled={pending || !text.trim()} onClick={scan}>{pending && <Loader2 className="animate-spin" />}Buscar vídeos</Button>
+          <Button variant="primary" disabled={pending || !text.trim()} onClick={scan}>{pending && <Loader2 className="animate-spin" />}{posts ? "Buscar posts" : "Buscar vídeos"}</Button>
         </>}>
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) scan(); }}>
-          <label className="block text-[13px] font-medium" htmlFor="bulk-links">Link da pasta (ou links dos vídeos, um por linha)</label>
+          <label className="block text-[13px] font-medium" htmlFor="bulk-links">Link da pasta ou links individuais, um por linha</label>
           <Textarea id="bulk-links" autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="https://drive.google.com/drive/folders/…" />
           <p className="text-xs text-muted">
             No Drive: botão direito na pasta → <strong className="font-medium text-fg">Compartilhar</strong> → em “Acesso geral”, escolha{" "}
-            <strong className="font-medium text-fg">Qualquer pessoa com o link</strong> → Copiar link. Assim o cliente também consegue assistir no portal.
+            <strong className="font-medium text-fg">Qualquer pessoa com o link</strong> → Copiar link. Assim o cliente também consegue acessar o arquivo no portal.
           </p>
         </form>
       </Dialog>
@@ -72,12 +72,12 @@ export function BulkVideoDialog({ clientId, formats, services, defaultDate, onCl
   }
 
   return (
-    <Dialog open onClose={onClose} size="lg" title={`${rows.length} vídeo${rows.length === 1 ? "" : "s"} encontrado${rows.length === 1 ? "" : "s"}`}
-      description="Escolha a subdivisão de cada vídeo e clique em Subir. O resto você completa no post, como sempre."
+    <Dialog open onClose={onClose} size="lg" title={`${rows.length} ${posts ? "post" : "vídeo"}${rows.length === 1 ? "" : "s"} encontrado${rows.length === 1 ? "" : "s"}`}
+      description="Revise os títulos e as subdivisões antes de criar os posts."
       footer={<>
         <Button onClick={() => { setRows(null); setNote(null); }} disabled={pending}>Voltar</Button>
         <Button variant="primary" disabled={pending || !rows.length || !format} onClick={create}>
-          {pending && <Loader2 className="animate-spin" />}Subir {rows.length} vídeo{rows.length === 1 ? "" : "s"}
+          {pending && <Loader2 className="animate-spin" />}Criar {rows.length} {posts ? "post" : "vídeo"}{rows.length === 1 ? "" : "s"}
         </Button>
       </>}>
       <div className="space-y-3">
@@ -109,15 +109,15 @@ export function BulkVideoDialog({ clientId, formats, services, defaultDate, onCl
             <li key={row.url} className="flex items-center gap-3 p-2">
               <Thumb url={row.url} />
               <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_12rem]">
-                <Input aria-label={`Título do vídeo ${i + 1}`} value={row.title} onChange={(e) => setRow(i, { title: e.target.value })} placeholder={`Vídeo ${i + 1}`} />
+                <Input aria-label={`Título do item ${i + 1}`} value={row.title} onChange={(e) => setRow(i, { title: e.target.value })} placeholder={`${posts ? "Post" : "Vídeo"} ${i + 1}`} />
                 {services.length > 0 && (
-                  <Select aria-label={`Subdivisão do vídeo ${i + 1}`} value={row.serviceId} onChange={(e) => setRow(i, { serviceId: e.target.value })}>
+                  <Select aria-label={`Subdivisão do item ${i + 1}`} value={row.serviceId} onChange={(e) => setRow(i, { serviceId: e.target.value })}>
                     <option value="">Sem subdivisão</option>
                     {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>
                 )}
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label={`Tirar o vídeo ${i + 1}`} onClick={() => setRows((list) => list && list.filter((_, j) => j !== i))}><X /></Button>
+              <Button variant="ghost" size="icon-sm" aria-label={`Remover item ${i + 1}`} onClick={() => setRows((list) => list && list.filter((_, j) => j !== i))}><X /></Button>
             </li>
           ))}
         </ul>
