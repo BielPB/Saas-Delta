@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ImageIcon, Link2, MessageSquare, Play, Plus } from "lucide-react";
+import { ImageIcon, Link2, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
 import { Avatar } from "@/components/ui/primitives";
 import { postStatusMeta, type PostStatusKey } from "@/lib/post-status";
 import { cn } from "@/lib/utils";
-import { createPost } from "./post-actions";
+import { createPost, deleteClientPost } from "./post-actions";
 import { BulkVideoDialog } from "./bulk-video-dialog";
 import { VideoApprovalButton } from "./video-approval";
 
@@ -32,13 +32,27 @@ export function StatusPill({ s, className }: { s: PostStatusKey; className?: str
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", toneCls[m.tone], className)}>{m.label}</span>;
 }
 
-export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, services, canCreate, defaultDate, video }: {
+export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, services, canCreate, canDelete, defaultDate, video }: {
   posts: GridPost[]; hrefFor: Record<string, string>; baseHref: string; label: string; clientId: string;
   formats: Array<{ id: string; name: string; key: string }>; services: Array<{ id: string; name: string }>;
-  canCreate: boolean; defaultDate: string;
+  canDelete: boolean; canCreate: boolean; defaultDate: string;
   /** "Link dos vídeos" (needs approvals.manage). */
   video?: { canSend: boolean; clientName: string; ym: string };
 }) {
+  const [removing, setRemoving] = useState<GridPost | null>(null);
+  const [deleting, startDelete] = useTransition();
+  const toast = useToast();
+  const router = useRouter();
+  function confirmDelete() {
+    if (!removing) return;
+    startDelete(async () => {
+      const result = await deleteClientPost(clientId, removing.id);
+      if (!result.ok) { toast.error(result.error); return; }
+      setRemoving(null);
+      toast.success("Post excluído.");
+      router.refresh();
+    });
+  }
   const [filter, setFilter] = useState<string>("all");
   const [creating, setCreating] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -82,7 +96,7 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
       ) : (
         <ul key={filter} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {shown.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="relative">
               <Link href={hrefFor[p.id]} scroll={false}
                 className="group block overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-border-strong">
                 <div className="relative aspect-[4/5] bg-surface-2">
@@ -109,11 +123,17 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
                   </div>
                 </div>
               </Link>
+              {canDelete && <button type="button" title="Excluir post" aria-label={`Excluir ${p.title}`} onClick={() => setRemoving(p)}
+                className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/75 text-white hover:bg-black pointer-coarse:size-11"><Trash2 size={16}/></button>}
             </li>
           ))}
         </ul>
       )}
 
+      {removing && <Dialog open onClose={() => { if (!deleting) setRemoving(null); }} title="Excluir post?" size="sm"
+        description={`“${removing.title}” será removido deste cliente e dos links de aprovação.`}
+        footer={<><Button disabled={deleting} onClick={() => setRemoving(null)}>Cancelar</Button>
+          <Button variant="danger" disabled={deleting} onClick={confirmDelete}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}><p className="text-sm text-muted">Esta ação não pode ser desfeita pelo CRM.</p></Dialog>}
       {bulk && <BulkVideoDialog clientId={clientId} formats={videoFormats} services={services} defaultDate={defaultDate} onClose={() => setBulk(false)} />}
       {creating && <NewPostDialog clientId={clientId} formats={formats} services={services} defaultDate={defaultDate} onClose={() => setCreating(false)} hrefBase={baseHref} />}
     </section>

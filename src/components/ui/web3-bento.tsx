@@ -7,6 +7,7 @@ import { DashboardDetails, MetricHeading } from "./dashboard-details";
 import "./web3-bento.css";
 
 interface DashboardProps {
+  clientId?: string;
   greeting: string;
   name: string;
   month: string;
@@ -86,7 +87,7 @@ export function Web3Bento(p: DashboardProps) {
   if (other > 0) groups.push({ name: "Outros clientes", n: other });
   return <DashboardDetails key={p.period}>
     <section className="delta-bento-hero">
-      <header><div><h1>{p.greeting}{p.name && <>, <em>{p.name}</em></>}</h1><small>Visão geral de {p.month.toLocaleLowerCase("pt-BR")}</small></div>
+      <header><div><h1>{p.greeting}{p.name && <>{p.clientId ? " " : ", "}<em>{p.name}</em></>}</h1><small>Visão geral de {p.month.toLocaleLowerCase("pt-BR")}</small></div>
         <div className="delta-bento-hero-value"><small>Posts com ao menos uma entrega aprovada</small><strong>{total}</strong></div>
       </header>
       <div className="delta-bento-bars" role="group" aria-label="Aprovações por dia">
@@ -100,9 +101,9 @@ export function Web3Bento(p: DashboardProps) {
       const Icon = [MessagesSquare, RotateCcw, CircleCheck, CalendarDays][index];
       return <Link key={q.href} href={q.href}><Icon size={18}/><span>{q.label}<strong>{q.count ?? "—"}</strong></span><ArrowUpRight size={14}/></Link>;
     })}</nav>
-    <section className="delta-bento-clients"><MetricHeading detail={`${p.clients.filter(c => c.planned > 0).length} clientes com posts planejados em ${p.month.toLowerCase()}. A carteira destaca os maiores volumes do mês.`}>Carteira de clientes</MetricHeading>
-      <div className="delta-bento-stack">{p.clients.length === 0 && <small>Nenhum cliente com produção no período.</small>}{p.clients.slice(0,3).map(c => <Link key={c.id} href={`/app/clientes/${c.id}?aba=visao&mes=${p.period}`}><span>{c.name}<small>{c.planned} {c.planned === 1 ? "post planejado" : "posts planejados"}</small></span><ArrowUpRight size={15}/></Link>)}</div>
-      <Link href="/app/clientes" className="delta-bento-wallet"><small>Clientes ativos</small><strong>{p.activeClients}</strong></Link>
+    <section className="delta-bento-clients"><MetricHeading detail={`${p.clients.filter(c => c.planned > 0).length} clientes com posts planejados em ${p.month.toLowerCase()}. A carteira destaca os maiores volumes do mês.`}>{p.clientId ? "Cliente selecionado" : "Carteira de clientes"}</MetricHeading>
+      <div className="delta-bento-stack">{p.clients.length === 0 && <small>Nenhum cliente com produção no período.</small>}{p.clients.slice(0,3).map(c => <Link key={c.id} href={p.clientId ? `/app/clientes/${c.id}?aba=visao&mes=${p.period}` : `/app?mes=${p.period}&cliente=${c.id}`}><span>{c.name}<small>{c.planned} {c.planned === 1 ? "post planejado" : "posts planejados"}</small></span><ArrowUpRight size={15}/></Link>)}</div>
+      <Link href={p.clientId ? `/app/clientes/${p.clientId}?aba=configuracoes` : "/app/clientes"} className="delta-bento-wallet"><small>{p.clientId ? "Configurações do cliente" : "Clientes ativos"}</small>{p.clientId ? <ArrowUpRight size={16}/> : <strong>{p.activeClients}</strong>}</Link>
     </section>
     <section className="delta-bento-gauge"><MetricHeading detail={`Dos ${p.planned} posts planejados, ${p.planned - p.approved} ainda aguardam aprovação completa.`}>Posts totalmente aprovados</MetricHeading>
       <svg viewBox="0 0 160 92" aria-hidden="true"><path d="M12 80a68 68 0 0 1 136 0" fill="none" stroke="#333" strokeWidth="10" strokeLinecap="round"/>

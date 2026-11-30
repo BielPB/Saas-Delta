@@ -598,3 +598,18 @@ describe("Publicações sincronizadas da Meta", () => {
     expect(await read(a.outsider)).toHaveLength(0);
   });
 });
+
+describe("Dashboard por cliente e exclusão de post", () => {
+  it("filtra pendências antes de contar e remove o post somente com permissão e cliente correspondentes", async () => {
+    const content = await createReels(a);
+    await as(a.manager,q => q("update content_items set planned_publish_at = now() - interval '1 day' where id=$1",[content]));
+    const late = (client:string) => as(a.owner,q => q("select dashboard_attention($1,$2)->'late_publications' as items",[a.ws,client]));
+    expect((await late(a.clientA))[0].items).toEqual(expect.arrayContaining([expect.objectContaining({id:content})]));
+    expect((await late(a.clientB))[0].items).not.toEqual(expect.arrayContaining([expect.objectContaining({id:content})]));
+    const remove = (user:string,client:string) => as(user,q => rpc(q,"delete_client_post",[a.ws,client,content]));
+    await expectDbError(remove(a.editor,a.clientA),"permission_denied");
+    await expectDbError(remove(a.owner,a.clientB),"not_found");
+    await remove(a.owner,a.clientA);
+    expect(await as(a.owner,q => q("select id from content_items where id=$1",[content]))).toHaveLength(0);
+  });
+});

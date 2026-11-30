@@ -199,3 +199,13 @@ export async function sendVideosForApproval(clientId: string, ym: string, conten
   refresh(clientId);
   return { ok: true, data: { url: `${await appOrigin()}/aprovacao/${r.token}`, pin, sent: r.sent, skipped: ids.length - r.sent } };
 }
+
+export async function deleteClientPost(clientId: string, postId: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  if (!ctx.can("contents.delete")) return fail("Você não tem permissão para excluir posts.");
+  const sb = await createClient();
+  const {error} = await sb.rpc("delete_client_post", {p_ws:ctx.workspace.id,p_client:clientId,p_post:postId});
+  if (error) return fail(error);
+  revalidatePath("/app","layout");
+  return {ok:true};
+}

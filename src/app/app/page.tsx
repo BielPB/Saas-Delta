@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle } from "lucide-react";
 import { getContext } from "@/lib/auth";
@@ -38,20 +39,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const monthName = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(`${ym}-15T12:00:00`));
   const MonthName = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
-  const [{ data: prog }, { data: a }, members, onboarding, { data: approvals }, { count: activeClients }, { data: previousApprovals }, clients, upcoming, monthPosts, ...counts] = await Promise.all([
-    sb.rpc("client_progress", { p_ws: ws, p_month: `${ym}-01`, p_client: null }),
-    sb.rpc("dashboard_attention", { p_ws: ws }),
+  const clients = await listClientsLite(ws);
+  const selected = clients.find(c => c.id === raw.cliente);
+  if (raw.cliente && !selected) notFound();
+  const clientId = selected?.id;
+  const filter = clientId ? {client_id:clientId} : {};
+  const scope = clientId ? `&cliente=${clientId}` : "";
+  const [{ data: prog }, { data: a }, members, onboarding, { data: approvals }, { count: activeClients }, { data: previousApprovals }, upcoming, monthPosts, ...counts] = await Promise.all([
+    sb.rpc("client_progress", { p_ws: ws, p_month: `${ym}-01`, p_client: clientId ?? null }),
+    sb.rpc("dashboard_attention", clientId ? { p_ws: ws, p_client:clientId } : { p_ws:ws }),
     listMembers(ws),
-    onboardingState(ws),
-    sb.from("approval_responses").select("content_id, created_at").eq("workspace_id", ws).eq("decision", "approved").gte("created_at", m0).lt("created_at", m1).order("created_at").limit(5000),
-    sb.from("clients").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("status", "active"),
-    sb.from("approval_responses").select("content_id, created_at").eq("workspace_id", ws).eq("decision", "approved").gte("created_at", startOfMonth(shiftMonth(ym, -1))).lt("created_at", m0).order("created_at").limit(5000),
-    listClientsLite(ws),
-    sb.from("tasks").select("id,title,due_at").eq("workspace_id", ws).not("status","in","(done,cancelled)").not("due_at","is",null).order("due_at").limit(5),
-    sb.from("content_items").select("planned_publish_at,scheduled_at").eq("workspace_id",ws).is("archived_at",null).neq("publication_status","cancelled")
+    clientId ? null : onboardingState(ws),
+    sb.from("dashboard_approvals").select("content_id, created_at").eq("workspace_id", ws).match(filter).eq("decision", "approved").gte("created_at", m0).lt("created_at", m1).order("created_at").limit(5000),
+    sb.from("clients").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("status", "active").match(clientId ? {id:clientId} : {}),
+    sb.from("dashboard_approvals").select("content_id, created_at").eq("workspace_id", ws).match(filter).eq("decision", "approved").gte("created_at", startOfMonth(shiftMonth(ym, -1))).lt("created_at", m0).order("created_at").limit(5000),
+
+    sb.from("tasks").select("id,title,due_at").eq("workspace_id", ws).match(filter).not("status","in","(done,cancelled)").not("due_at","is",null).order("due_at").limit(5),
+    sb.from("content_items").select("planned_publish_at,scheduled_at").eq("workspace_id",ws).match(filter).is("archived_at",null).neq("publication_status","cancelled")
       .or(`and(scheduled_at.gte.${m0},scheduled_at.lt.${m1}),and(scheduled_at.is.null,planned_publish_at.gte.${m0},planned_publish_at.lt.${m1})`),
     ...[["approval_status","awaiting"],["approval_status","rejected"],["publication_status","ready"],["publication_status","scheduled"]].map(([field,value]) =>
-      sb.from("content_items").select("id",{ head:true,count:"exact" }).eq("workspace_id",ws).is("archived_at",null).eq(field,value)),
+      sb.from("content_items").select("id",{ head:true,count:"exact" }).eq("workspace_id",ws).match(filter).is("archived_at",null).eq(field,value)),
   ]);
   const att = a as Attention | null;
 
@@ -96,7 +103,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   for (const x of (ass ?? []) as Array<{ content_id: string; user_id: string }>) give(x.user_id, x.content_id);
   for (const x of (eds ?? []) as Array<{ id: string; editor_id: string | null }>) give(x.editor_id, x.id);
   const names = new Map(members.map((m) => [m.user_id, m]));
-  const byGoal = raw.ranking !== "geral";
+  const byGoal = !clientId && raw.ranking !== "geral";
   const active = members.filter((m) => m.status === "active" && m.user_id);
   const withGoal = active.filter((m) => (m.monthly_target ?? 0) > 0);
   const ranking = byGoal
@@ -125,43 +132,43 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Mês" className="flex items-center rounded-full border border-border bg-surface">
-          <Link href={`/app?mes=${shiftMonth(ym, -1)}`} aria-label="Mês anterior" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronLeft className="size-4" /></Link>
+          <Link href={`/app?mes=${shiftMonth(ym, -1)}${scope}`} aria-label="Mês anterior" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronLeft className="size-4" /></Link>
           <span className="min-w-28 text-center text-[13px] font-semibold">{MonthName} {ym.slice(0, 4)}</span>
-          <Link href={`/app?mes=${shiftMonth(ym, 1)}`} aria-label="Próximo mês" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link>
+          <Link href={`/app?mes=${shiftMonth(ym, 1)}${scope}`} aria-label="Próximo mês" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link>
         </nav>
-        <ClientOverviewPicker clients={clients} month={ym} />
+        <ClientOverviewPicker clients={clients} month={ym} selected={clientId ?? ""} />
       </div>
 
-      <Web3Bento greeting={hello} name={displayName} month={MonthName} period={ym} days={perDay} previous={previous}
+      <Web3Bento greeting={selected ? "Painel de" : hello} name={selected?.name ?? displayName} clientId={clientId} month={MonthName} period={ym} days={perDay} previous={previous}
         queues={[
-          { label: "Aguardando aprovação", href: "/app/conteudos?aprovacao=awaiting", count: counts[0].count },
-          { label: "Ajustes solicitados", href: "/app/conteudos?aprovacao=rejected", count: counts[1].count },
-          { label: "Prontos para publicar", href: "/app/conteudos?publicacao=ready", count: counts[2].count },
-          { label: "Agendados", href: "/app/conteudos?publicacao=scheduled", count: counts[3].count },
+          { label: "Aguardando aprovação", href: `/app/conteudos?aprovacao=awaiting${scope}`, count: counts[0].count },
+          { label: "Ajustes solicitados", href: `/app/conteudos?aprovacao=rejected${scope}`, count: counts[1].count },
+          { label: "Prontos para publicar", href: `/app/conteudos?publicacao=ready${scope}`, count: counts[2].count },
+          { label: "Agendados", href: `/app/conteudos?publicacao=scheduled${scope}`, count: counts[3].count },
         ]}
         attentionBreakdown={attentionItems.map(g => ({ key:g.key, label:g.label, count:g.items.length }))}
         elapsed={elapsed} clients={clientTotals} activeClients={activeClients ?? 0} target={target} delivered={delivered}
         approved={clientTotals.reduce((sum,c) => sum+c.approved,0)} planned={clientTotals.reduce((sum,c) => sum+c.planned,0)} pendingContents={new Set(attentionItems.flatMap(group => group.items.map(item => item.href))).size} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Panel className="dashboard-detail" title="Próximas tarefas" actions={<Link href="/app/tarefas" className="text-xs text-accent-ink">Ver tarefas</Link>}>
+        <Panel className="dashboard-detail" title="Próximas tarefas" actions={<Link href={clientId ? `/app/tarefas?cliente=${clientId}` : "/app/tarefas"} className="text-xs text-accent-ink">Ver tarefas</Link>}>
           {upcoming.error ? <p>Falha ao carregar tarefas.</p> : !upcoming.data?.length ? <p className="text-sm text-muted">Nenhuma tarefa aberta com prazo.</p> :
             <ul className="divide-y divide-border">{upcoming.data.map(t => <li key={t.id}><Link href={`/app/tarefas/${t.id}`} className="flex justify-between gap-3 py-3 text-sm hover:underline">{t.title}<span className="shrink-0 text-muted">{formatDateTime(t.due_at,tz)}</span></Link></li>)}</ul>}
         </Panel>
-        <Panel className="dashboard-detail" title="Calendário editorial" actions={<Link href={`/app/calendario?dia=${ym}-01`} className="text-xs text-accent-ink">{MonthName}</Link>}>
+        <Panel className="dashboard-detail" title="Calendário editorial" actions={<Link href={`/app/calendario?dia=${ym}-01${scope}`} className="text-xs text-accent-ink">{MonthName}</Link>}>
           <div className="grid grid-cols-7 gap-1 text-center text-xs">
             {["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(label => <span className="pb-2 text-muted" key={label}>{label}</span>)}
             {perDay.map((_,i) => {
               const date = ym+"-"+String(i+1).padStart(2,"0");
               const planned = editorialDays.has(date);
-              return <Link key={date} href={`/app/calendario?dia=${date}`} aria-label={`${i+1} de ${MonthName}${planned ? ", com publicação prevista" : ""}`}
+              return <Link key={date} href={`/app/calendario?dia=${date}${scope}`} aria-label={`${i+1} de ${MonthName}${planned ? ", com publicação prevista" : ""}`}
                 style={i === 0 ? {gridColumnStart:firstWeekday+1} : undefined}
                 className={`relative grid min-h-9 place-items-center rounded-lg hover:bg-surface-2 ${date === today ? "bg-accent-soft font-bold text-accent-ink" : ""}`}>{i+1}
                 {planned && <i className="absolute bottom-0.5 size-1 rounded-full bg-accent-ink" />}</Link>;
             })}
           </div>
         </Panel>
-        <Panel className="dashboard-detail lg:col-span-2" title="Desempenho da equipe" actions={
+        <Panel className="dashboard-detail lg:col-span-2" title="Desempenho da equipe" actions={!clientId &&
           <ToggleGroup active={byGoal ? "meta" : "geral"} aria-label="Tipo de ranking" className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
             <ToggleLink value="meta" href={`/app?mes=${ym}`} scroll={false} className="rounded-full px-2.5 py-0.5 text-muted pointer-coarse:py-1.5" activeClassName="bg-accent text-accent-fg" title="% da meta individual de cada pessoa">Meta individual</ToggleLink>
             <ToggleLink value="geral" href={`/app?mes=${ym}&ranking=geral`} scroll={false} className="rounded-full px-2.5 py-0.5 text-muted pointer-coarse:py-1.5" activeClassName="bg-accent text-accent-fg" title="Quantidade de posts aprovados">Geral</ToggleLink>
@@ -220,7 +227,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </section>
       </div>
       <div className="mt-4">
-      {onboarding.pending.length > 0 && ctx.can("workspace.manage") && (
+      {onboarding && onboarding.pending.length > 0 && ctx.can("workspace.manage") && (
         <Panel className="dashboard-detail mb-5" title={`Primeiros passos · ${onboarding.done} de ${onboarding.total}`}>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {onboarding.steps.map((st) => (
