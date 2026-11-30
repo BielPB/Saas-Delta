@@ -106,9 +106,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         ) : <p className="text-sm">Nenhum conteúdo em aberto com data definida.</p>}
       </section>
 
-      <ToggleGroup active={tab} aria-label="Seções do cliente" className="mb-4 flex flex-wrap items-start gap-x-1 gap-y-1 border-b border-border">
+      <ToggleGroup active={tab} aria-label="Seções do cliente" className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 mb-4 flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-border bg-bg">
         {tabs.map((t, i) => (
-          <span key={t.key} className="flex shrink-0 items-center">
+          <span key={t.key} className="flex shrink-0 items-center first:ml-auto last:mr-auto">
             {i === 3 && <span className="mx-2 h-4 w-px bg-border" aria-hidden />}
             <ToggleLink animatePress={false} value={t.key} href={tabHref(t.key)} scroll={false}
               className="relative flex min-h-9 items-center whitespace-nowrap border-b-2 border-transparent px-2.5 text-[13px] text-muted hover:text-fg pointer-coarse:h-11"
