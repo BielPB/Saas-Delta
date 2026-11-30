@@ -295,7 +295,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
       const idx = posts.findIndex((p) => p.id === postId);
       const c = d.content;
       drawer = (
-        <PostDrawer workspaceId={ws} closeHref={baseHref} prevHref={idx > 0 ? hrefFor[posts[idx - 1].id] : null} nextHref={idx >= 0 && idx < posts.length - 1 ? hrefFor[posts[idx + 1].id] : null}
+        <PostDrawer key={c.id} canDelete={can.remove} workspaceId={ws} closeHref={baseHref} prevHref={idx > 0 ? hrefFor[posts[idx - 1].id] : null} nextHref={idx >= 0 && idx < posts.length - 1 ? hrefFor[posts[idx + 1].id] : null}
           post={{
             id: c.id, code: c.code, number: idx >= 0 ? idx + 1 : 0, title: c.title, clientId, lock: c.lock_version, status: postStatus(c),
             work: isWorkStatus(c.work_status) ? c.work_status : "script",

@@ -205,7 +205,13 @@ export async function deleteClientPost(clientId: string, postId: string): Promis
   if (!ctx.can("contents.delete")) return fail("Você não tem permissão para excluir posts.");
   const sb = await createClient();
   const {error} = await sb.rpc("delete_client_post", {p_ws:ctx.workspace.id,p_client:clientId,p_post:postId});
-  if (error) return fail(error);
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || error.code === "42703") {
+      return fail("A exclusão precisa da atualização do banco de dados. Peça à administração para aplicar a migração de exclusão de posts no Supabase.");
+    }
+    console.error("delete_client_post", { code: error.code, message: error.message });
+    return fail(error);
+  }
   revalidatePath("/app","layout");
   return {ok:true};
 }

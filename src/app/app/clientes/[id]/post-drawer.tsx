@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
-import { useToast } from "@/components/ui/overlay";
+import { Dialog, useToast } from "@/components/ui/overlay";
 import { Avatar } from "@/components/ui/primitives";
 import { isWorkStatus, manualStatuses, postStatusMeta, type PostStatusKey, type WorkStatus } from "@/lib/post-status";
 import { relative } from "@/lib/format";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { ContentViewer, type ViewerDeliverable } from "@/app/app/conteudos/[id]/viewer";
 import { CommentBox, DeliverablesManager, type DeliverableItem } from "@/app/app/conteudos/[id]/panels";
 import { setAssignees, updateContent } from "@/app/app/conteudos/actions";
-import { setEditor, setPostStatus, submitPost } from "./post-actions";
+import { deleteClientPost, setEditor, setPostStatus, submitPost } from "./post-actions";
 import { StatusPill } from "./post-grid";
 import { NewTaskButton } from "@/app/app/tarefas/new-task";
 
@@ -22,21 +22,34 @@ export interface DrawerPost {
   format: string; aspect: string; planned: string; serviceId: string | null; briefing: string; editorId: string | null; assignees: string[];
 }
 
-export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks, canTask, comments, members, services, canEdit, canSubmit, workspaceId, closeHref, prevHref, nextHref }: {
+export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks, canTask, comments, members, services, canEdit, canDelete, canSubmit, workspaceId, closeHref, prevHref, nextHref }: {
   post: DrawerPost; viewer: ViewerDeliverable[];
   managerItems: DeliverableItem[];
   missing: string[]; adjust: string[];
   tasks: Array<{ id: string; title: string; status: string; due: string | null; who: string | null; whoAvatar: string | null }>; canTask: boolean;
   comments: Array<{ id: string; body: string; at: string; author: string; avatar: string | null }>;
   members: Array<{ id: string; name: string; avatar: string | null }>; services: Array<{ id: string; name: string }>;
-  canEdit: boolean; canSubmit: boolean; workspaceId: string; closeHref: string; prevHref: string | null; nextHref: string | null;
+  canDelete: boolean; canEdit: boolean; canSubmit: boolean; workspaceId: string; closeHref: string; prevHref: string | null; nextHref: string | null;
 }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, startDelete] = useTransition();
   const [briefing, setBriefing] = useState(post.briefing);
   const [title, setTitle] = useState(post.title);
   const close = () => router.push(closeHref, { scroll: false });
+
+  function remove() {
+    if (deleting) return;
+    startDelete(async () => {
+      const result = await deleteClientPost(post.clientId, post.id);
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success("Post excluído.");
+      setConfirmingDelete(false);
+      router.replace(closeHref, { scroll: false });
+    });
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,7 +72,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`Post ${post.number}: ${post.title}`}>
-      <button type="button" className="absolute inset-0 bg-[var(--overlay)]" aria-label="Fechar" onClick={close} />
+      <button type="button" className="absolute inset-0 bg-black/60 dark:bg-black/75" aria-label="Fechar" onClick={close} />
       <div className="relative flex h-full w-full max-w-5xl flex-col overflow-hidden border-l border-border bg-bg shadow-pop max-sm:border-l-0">
         {/* Full screen on phones: keep the bar below the clock/notch of the installed app. */}
         <header className="flex items-start justify-between gap-2 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:gap-3 sm:px-5 sm:py-4">
@@ -74,9 +87,17 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
             {prevHref ? <Link href={prevHref} scroll={false} aria-label="Post anterior" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ChevronLeft className="size-4" /></Link> : null}
             {nextHref ? <Link href={nextHref} scroll={false} aria-label="Próximo post" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link> : null}
             <Link href={`/app/conteudos/${post.id}`} aria-label="Abrir página completa" title="Abrir página completa" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ExternalLink className="size-4" /></Link>
+            {canDelete && <Button size="icon-sm" variant="ghost" disabled={pending || deleting} aria-label="Excluir post" title="Excluir post" onClick={() => setConfirmingDelete(true)}><Trash2 /></Button>}
             <button type="button" onClick={close} aria-label="Fechar" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><X className="size-4" /></button>
           </div>
         </header>
+
+        {confirmingDelete && <Dialog open size="sm" title="Excluir post?" description={`#${post.code} · ${post.title}`}
+          onClose={() => { if (!deleting) setConfirmingDelete(false); }}
+          footer={<><Button disabled={deleting} onClick={() => setConfirmingDelete(false)}>Cancelar</Button>
+            <Button variant="danger" disabled={deleting} onClick={remove}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}>
+          <p className="text-sm text-muted">O post será removido do cliente e dos links de aprovação. As tarefas em aberto serão canceladas.</p>
+        </Dialog>}
 
         <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid-cols-[minmax(0,1fr)_300px] lg:overflow-hidden">
           {/* Left: what is being made */}

@@ -69,15 +69,16 @@ returns jsonb language sql stable as $$ select public.dashboard_attention(p_ws,n
 revoke all on function public.dashboard_attention(uuid,uuid) from public,anon;
 grant execute on function public.dashboard_attention(uuid,uuid) to authenticated;
 
-alter table public.content_items add column deleted_at timestamptz;
+alter table public.content_items add column if not exists deleted_at timestamptz;
+drop policy if exists content_not_deleted on public.content_items;
 create policy content_not_deleted on public.content_items as restrictive for select to authenticated using (deleted_at is null);
-create view public.dashboard_approvals with (security_invoker=true) as
+create or replace view public.dashboard_approvals with (security_invoker=true) as
 select r.workspace_id,c.client_id,r.content_id,r.created_at,r.decision from public.approval_responses r
 join public.content_items c on c.workspace_id=r.workspace_id and c.id=r.content_id;
 revoke all on public.dashboard_approvals from public,anon,authenticated;
 grant select on public.dashboard_approvals to authenticated;
 
-create function public.delete_client_post(p_ws uuid,p_client uuid,p_post uuid)
+create or replace function public.delete_client_post(p_ws uuid,p_client uuid,p_post uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_perm(p_ws,'contents.delete');
@@ -142,3 +143,5 @@ language sql stable as $$
    group by svc.cid, svc.cname, svc.ctarget, svc.sid, svc.sname, svc.scolor, svc.starget
    order by svc.cname, svc.sid is null, svc.sname
 $$;
+
+notify pgrst, 'reload schema';

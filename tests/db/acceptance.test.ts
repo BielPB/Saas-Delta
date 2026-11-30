@@ -600,6 +600,15 @@ describe("Publicações sincronizadas da Meta", () => {
 });
 
 describe("Dashboard por cliente e exclusão de post", () => {
+  it("retira apenas o post excluído de um link de aprovação já aberto", async () => {
+    const first = await createReels(a);
+    const second = await createReels(a);
+    for (const post of [first, second]) await produceAll(a, post);
+    const { token } = await sendBatch([first, second]);
+    const { session } = await openPortal(token);
+    await as(a.owner, q => rpc(q, "delete_client_post", [a.ws, a.clientA, first]));
+    expect((await portalGet(token, session!)).items.map(i => i.content_id)).toEqual([second]);
+  });
   it("filtra pendências antes de contar e remove o post somente com permissão e cliente correspondentes", async () => {
     const content = await createReels(a);
     await as(a.manager,q => q("update content_items set planned_publish_at = now() - interval '1 day' where id=$1",[content]));
