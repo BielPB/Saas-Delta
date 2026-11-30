@@ -188,7 +188,7 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
       {removing && <Dialog open onClose={() => { if (!deleting) setRemoving(null); }} title="Excluir post?" size="sm"
         description={`“${removing.title}” será removido deste cliente e dos links de aprovação.`}
         footer={<><Button disabled={deleting} onClick={() => setRemoving(null)}>Cancelar</Button>
-          <Button variant="danger" disabled={deleting} onClick={confirmDelete}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}><p className="text-sm text-muted">Esta ação não pode ser desfeita pelo CRM.</p></Dialog>}
+          <Button variant="danger" disabled={deleting} onClick={confirmDelete}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}><p className="text-sm text-muted">Você pode recuperar o post na Lixeira do cliente.</p></Dialog>}
       {bulk && <BulkVideoDialog clientId={clientId} posts={label === "Posts"} formats={label === "Posts" ? formats : videoFormats} services={services} defaultDate={defaultDate} onClose={() => setBulk(false)} />}
       {creating && <NewPostDialog clientId={clientId} formats={formats} services={services} defaultDate={defaultDate} onClose={() => setCreating(false)} hrefBase={baseHref} />}
     </section>

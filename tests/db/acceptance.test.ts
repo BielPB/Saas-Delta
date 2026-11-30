@@ -600,6 +600,20 @@ describe("Publicações sincronizadas da Meta", () => {
 });
 
 describe("Dashboard por cliente e exclusão de post", () => {
+  it("restaura o mesmo post e as tarefas com seus estados anteriores", async () => {
+    const post = await createReels(a, "Vídeo para restaurar");
+    const states = () => admin(q => q("select id,status from tasks where content_id=$1 order by id", [post]));
+    const before = await states();
+    await as(a.owner, q => rpc(q, "delete_client_post", [a.ws, a.clientA, post]));
+    const trash = (client: string) => as(a.owner, q => q("select id from list_trashed_posts($1,$2,0)", [a.ws, client]));
+    expect(await trash(a.clientA)).toContainEqual({ id: post });
+    expect(await trash(a.clientB)).not.toContainEqual({ id: post });
+    await expectDbError(as(a.editor, q => rpc(q, "restore_trashed_post", [a.ws, post])), "permission_denied");
+    await as(a.owner, q => rpc(q, "restore_trashed_post", [a.ws, post]));
+    expect(await trash(a.clientA)).not.toContainEqual({ id: post });
+    expect(await as(a.owner, q => q("select title from content_items where id=$1", [post]))).toEqual([{ title: "Vídeo para restaurar" }]);
+    expect(await states()).toEqual(before);
+  });
   it("retira apenas o post excluído de um link de aprovação já aberto", async () => {
     const first = await createReels(a);
     const second = await createReels(a);
