@@ -9,6 +9,8 @@ import { PostThumbnail } from "@/components/content/post-thumbnail";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Panel, Table } from "@/components/ui/primitives";
 
+import { DeleteBatchButton } from "./delete-batch-button";
+
 export const metadata: Metadata = { title: "Aprovações" };
 
 export default async function ApprovalsPage() {
@@ -35,7 +37,7 @@ export default async function ApprovalsPage() {
             action={<ButtonLink href="/app/aprovacoes/novo" variant="primary">Gerar primeiro link</ButtonLink>} />
         ) : (
           <Table>
-            <thead><tr><th>Lote</th><th className="hidden sm:table-cell">Cliente</th><th className="hidden sm:table-cell">Conteúdos</th><th className="hidden lg:table-cell">Link</th><th>Status</th><th className="hidden md:table-cell">Criado</th></tr></thead>
+            <thead><tr><th>Lote</th><th className="hidden sm:table-cell">Cliente</th><th className="hidden sm:table-cell">Conteúdos</th><th className="hidden lg:table-cell">Link</th><th>Status</th><th className="hidden md:table-cell">Criado</th><th><span className="sr-only">Ações</span></th></tr></thead>
             <tbody>
               {(batches ?? []).map((b) => {
                 const links = (b.approval_links as unknown as Array<{ expires_at: string | null; revoked_at: string | null; last_accessed_at: string | null }>) ?? [];
@@ -56,6 +58,7 @@ export default async function ApprovalsPage() {
                     <td className="hidden lg:table-cell">{live ? <span className="text-xs text-muted">{live.last_accessed_at ? `aberto ${relative(live.last_accessed_at)}` : "não aberto"} · expira {formatDateTime(live.expires_at)}</span> : <Badge>Sem link ativo</Badge>}</td>
                     <td>{b.status === "submitted" ? <Badge tone="success">Avaliação finalizada</Badge> : <Badge tone="info">Aguardando cliente</Badge>}</td>
                     <td className="hidden text-muted md:table-cell">{relative(b.created_at as string)}</td>
+                    <td className="w-12 text-right"><DeleteBatchButton id={b.id} name={b.name} /></td>
                   </tr>
                 );
               })}

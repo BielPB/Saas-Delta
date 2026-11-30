@@ -665,3 +665,20 @@ describe("Planejamento mensal em lote", () => {
     expect(result.map(r=>r.external_url)).toEqual(["https://example.org/arte1.png","https://example.org/arte2.png"]);
   });
 });
+
+it("exclui somente o lote escolhido e bloqueia o acesso pelo link antigo", async () => {
+  const post = await createReels(a, "Lote para excluir");
+  await produceAll(a, post);
+  const batch = await sendBatch([post]);
+  const other = await sendBatch([post]);
+  const access = await openPortal(batch.token);
+  const remove = (user: string) => as(user, q => rpc(q, "delete_approval_batch", [a.ws, batch.batch_id]));
+  await expectDbError(remove(a.editor), "permission_denied");
+  await remove(a.manager);
+  await remove(a.manager);
+  expect(await as(a.manager, q => q("select id from approval_batches where id=$1", [batch.batch_id]))).toEqual([]);
+  await expectDbError(portalGet(batch.token, access.session!), "link_unavailable");
+  await expectDbError(as(a.manager, q => rpc(q, "rotate_approval_link", [batch.batch_id, null, null])), "not_found");
+  expect((await openPortal(other.token)).ok).toBe(true);
+  expect(await as(a.manager, q => q("select id from content_items where id=$1", [post]))).toEqual([{ id: post }]);
+});

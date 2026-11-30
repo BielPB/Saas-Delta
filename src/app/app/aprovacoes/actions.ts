@@ -52,3 +52,15 @@ export async function revokeLink(linkId: string, batchId: string): Promise<Actio
   revalidatePath(`/app/aprovacoes/${batchId}`);
   return { ok: true, message: "Link revogado. O acesso foi bloqueado imediatamente." };
 }
+
+export async function deleteBatch(batchId: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  if (!ctx.can("approvals.manage")) return fail("Sem permissão para excluir aprovações.");
+  if (!z.string().uuid().safeParse(batchId).success) return fail("Lote inválido.");
+  const sb = await createClient();
+  const { error } = await sb.rpc("delete_approval_batch", { p_ws: ctx.workspace.id, p_batch: batchId });
+  if (error?.code === "PGRST202") return fail("A exclusão de aprovações precisa da atualização do banco de dados.");
+  if (error) return fail(error);
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
