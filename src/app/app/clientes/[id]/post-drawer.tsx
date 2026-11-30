@@ -72,7 +72,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`Post ${post.number}: ${post.title}`}>
-      <button type="button" className="absolute inset-0 bg-black/60 dark:bg-black/75" aria-label="Fechar" onClick={close} />
+      <button type="button" className="absolute inset-0 bg-black/60 backdrop-blur-[3px] dark:bg-black/75" aria-label="Fechar" onClick={close} />
       <div className="relative flex h-full w-full max-w-5xl flex-col overflow-hidden border-l border-border bg-bg shadow-pop max-sm:border-l-0">
         {/* Full screen on phones: keep the bar below the clock/notch of the installed app. */}
         <header className="flex items-start justify-between gap-2 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:gap-3 sm:px-5 sm:py-4">
