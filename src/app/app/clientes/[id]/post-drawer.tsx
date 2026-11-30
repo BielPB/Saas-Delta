@@ -142,7 +142,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
           </div>
 
           {/* Right: who, when, where */}
-          <aside className="space-y-5 border-t border-border bg-surface/50 p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <aside className="space-y-5 border-t border-accent-ink/25 bg-accent-soft p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
             <Field label="Status">
               {manual && canEdit ? (
                 <Select value={post.work} disabled={pending} onChange={(e) => run(() => setPostStatus(post.id, post.clientId, e.target.value as WorkStatus))}>
@@ -189,7 +189,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
                   return (
                     <li key={m.id}>
                       <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[13px] hover:bg-surface-2 pointer-coarse:py-2 pointer-coarse:text-sm", !canEdit && "cursor-default")}>
-                        <input type="checkbox" className="size-3.5 accent-[var(--fg)] pointer-coarse:size-4" checked={on} disabled={!canEdit || pending}
+                        <input type="checkbox" className="size-3.5 accent-accent pointer-coarse:size-4" checked={on} disabled={!canEdit || pending}
                           onChange={() => run(() => setAssignees(post.id, on ? post.assignees.filter((x) => x !== m.id) : [...post.assignees, m.id]))} />
                         <Avatar name={m.name} src={m.avatar} size={20} />
                         <span className="wrap-anywhere whitespace-normal">{m.name}</span>
@@ -236,9 +236,9 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</p>
+      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent-ink">{label}</p>
       {children}
-      {hint && <p className="mt-1 text-[11px] text-subtle">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
     </div>
   );
 }
