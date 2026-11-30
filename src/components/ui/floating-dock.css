@@ -1,6 +1,7 @@
 .app-shell {
   position: relative;
   --dock-clearance: 82px;
+  --navigation-bg: #181819;
 }
 .app-shell > div > main {
   padding-bottom: calc(var(--dock-clearance) + env(safe-area-inset-bottom));
@@ -23,7 +24,7 @@
 .delta-dock ul {
   border: 1px solid #ffffff18;
   border-radius: 999px;
-  background: #181819;
+  background: var(--navigation-bg);
   box-shadow: 0 5px 20px #0003, inset 0 1px #ffffff08;
 }
 .delta-dock ul { display:flex; align-items:end; gap:4px; padding:6px 10px; }

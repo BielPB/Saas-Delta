@@ -76,13 +76,13 @@ export function PipelineBoard({ items, canDelete, canPublish, canSubmit = false,
     <>
       {/* Phones: swipe between stages; scroll each card list vertically under its header. */}
       <div role="region" aria-label="Pipeline de produção" tabIndex={0}
-        className="relative grid sm:max-h-[max(38dvh,calc(100dvh-30rem))] grid-flow-col auto-cols-[100%] sm:auto-cols-[19rem] grid-rows-[max-content] snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain sm:overflow-auto sm:pb-2 sm:snap-none">
+        className="relative grid grid-flow-col auto-cols-[100%] sm:auto-cols-[19rem] grid-rows-[max-content] snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain sm:overflow-auto sm:pb-2 sm:snap-none">
         {boardColumns.map((col) => {
           const list = items.filter((i) => colOf(i) === col.key);
           return (
             <section key={col.key} aria-label={`${col.label}: ${list.length}`} aria-busy={pending}
               onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(col.key); } }} onDragLeave={() => setOver(null)} onDrop={() => onDrop(col.key)}
-              className={cn("flex min-w-0 snap-start max-sm:snap-always max-sm:max-h-[max(38dvh,calc(100dvh-30rem))] flex-col gap-3 rounded-xl transition-colors", over === col.key && drag && "bg-accent/10 ring-2 ring-accent-ink/40")}>
+              className={cn("flex min-w-0 snap-start max-sm:snap-always max-sm:max-h-dvh flex-col gap-3 rounded-xl transition-colors", over === col.key && drag && "bg-accent/10 ring-2 ring-accent-ink/40")}>
               <header className={cn(
                 "sticky top-0 z-10 flex shrink-0 items-center justify-between rounded-xl border px-4 py-2.5",
                 col.ready ? "border-accent-ink/30 bg-accent-soft text-accent-ink" : "border-border bg-surface text-fg",

@@ -4,6 +4,8 @@ import { Plus, Stamp } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { relative, formatDateTime } from "@/lib/format";
+import { postThumbs } from "@/lib/data";
+import { PostThumbnail } from "@/components/content/post-thumbnail";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Panel, Table } from "@/components/ui/primitives";
 
@@ -13,10 +15,16 @@ export default async function ApprovalsPage() {
   const ctx = await requirePermission("approvals.manage");
   const sb = await createClient();
   const [{ data: batches }, { data: pending }] = await Promise.all([
-    sb.from("approval_batches").select("id, name, status, created_at, submitted_at, due_at, clients(name), approval_batch_items(content_id), approval_links(id, expires_at, revoked_at, last_accessed_at)")
+    sb.from("approval_batches").select("id, name, status, created_at, submitted_at, due_at, clients(name), approval_batch_items(content_id,position), approval_links(id, expires_at, revoked_at, last_accessed_at)")
       .eq("workspace_id", ctx.workspace.id).order("created_at", { ascending: false }).limit(100),
     sb.from("content_items").select("id, approval_status").eq("workspace_id", ctx.workspace.id).in("approval_status", ["awaiting", "partially_approved"]).is("archived_at", null),
   ]);
+  const previews = new Map((batches ?? []).map(b => [b.id, [...b.approval_batch_items]
+    .sort((a, c) => a.position - c.position || a.content_id.localeCompare(c.content_id)).slice(0, 3)]));
+  const ids = [...new Set([...previews.values()].flat().map(item => item.content_id as string))];
+  // Keep PostgREST filter URLs bounded when many batches are visible.
+  const groups = Array.from({ length: Math.ceil(ids.length / 40) }, (_, i) => ids.slice(i * 40, (i + 1) * 40));
+  const thumbs = new Map((await Promise.all(groups.map(postThumbs))).flatMap(group => [...group]));
   return (
     <>
       <PageHeader title="Aprovações" description={`${(pending ?? []).length} conteúdo(s) aguardando avaliação do cliente.`}
@@ -35,7 +43,11 @@ export default async function ApprovalsPage() {
                 return (
                   <tr key={b.id as string}>
                     <td>
-                      <Link href={`/app/aprovacoes/${b.id}`} className="font-medium hover:underline">{b.name as string}</Link>
+                      <Link href={`/app/aprovacoes/${b.id}`} className="flex items-center gap-3 font-medium hover:underline">
+                        <span className="flex -space-x-5">{previews.get(b.id)?.map(item =>
+                          <PostThumbnail key={item.content_id} media={thumbs.get(item.content_id)} />)}</span>
+                        <span>{b.name as string}</span>
+                      </Link>
                       {/* Phones: client and count move under the batch name (their columns are hidden). */}
                       <span className="block text-xs text-muted sm:hidden">{(b.clients as unknown as { name: string })?.name} · {(b.approval_batch_items as unknown[]).length} conteúdo(s)</span>
                     </td>

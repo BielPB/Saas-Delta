@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { memberMap, taskSelect, type TaskRow } from "@/lib/data";
+import { PostThumbnail } from "@/components/content/post-thumbnail";
+import { postThumbs, memberMap, taskSelect, type TaskRow } from "@/lib/data";
 import { deliverableKind, taskStatus, type TaskStatus } from "@/lib/domain";
 import { formatDateTime, relative } from "@/lib/format";
 import { cn, isUuid } from "@/lib/utils";
@@ -23,12 +24,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const { data } = await sb.from("tasks").select(taskSelect).eq("id", id).eq("workspace_id", ctx.workspace.id).maybeSingle();
   if (!data) notFound();
   const t = data as unknown as TaskRow;
-  const [{ data: deps }, { data: blocks }, { data: comments }, { data: rev }, members] = await Promise.all([
+  const [{ data: deps }, { data: blocks }, { data: comments }, { data: rev }, members, thumbs] = await Promise.all([
     sb.from("task_dependencies").select("depends_on_task_id, tasks!task_dependencies_workspace_id_depends_on_task_id_fkey(id, title, status, assignee_id)").eq("task_id", id),
     sb.from("task_dependencies").select("task_id, tasks!task_dependencies_workspace_id_task_id_fkey(id, title, status, assignee_id)").eq("depends_on_task_id", id),
     sb.from("comments").select("id, body, author_id, created_at").eq("task_id", id).order("created_at"),
     sb.from("revision_requests").select("reason, source, created_at").eq("task_id", id).maybeSingle(),
     memberMap(ctx.workspace.id),
+    postThumbs(t.content_id ? [t.content_id] : []),
   ]);
   const who = t.assignee_id ? members.get(t.assignee_id) : null;
   const mine = t.assignee_id === ctx.user.id;
@@ -67,7 +69,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     ["Responsável", who ? <span key="w" className="inline-flex items-center gap-1.5"><Avatar name={who.full_name} src={who.avatar_url} size={20} />{who.full_name}</span> : <span key="w" className="text-muted">Sem responsável</span>],
     ["Prazo", t.due_at ? formatDateTime(t.due_at) : null],
     ["Prioridade", ["high", "urgent"].includes(t.priority) ? <PriorityBadge key="p" p={t.priority} /> : null],
-    ["Conteúdo", t.content_items ? <Link key="c" className="underline underline-offset-2" href={`/app/conteudos/${t.content_id}`}>#{t.content_items.code} {t.content_items.title}</Link> : null],
+    ["Conteúdo", t.content_items ? <Link key="c" className="inline-flex items-center gap-2 underline underline-offset-2" href={`/app/conteudos/${t.content_id}`}><PostThumbnail media={thumbs.get(t.content_id!)} /><span>#{t.content_items.code} {t.content_items.title}</span></Link> : null],
   ];
   const sequence = [...depList.map((d) => ({ ...d, rel: "antes" as const })), ...blockList.map((d) => ({ ...d, rel: "depois" as const }))];
 

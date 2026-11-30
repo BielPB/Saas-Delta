@@ -50,11 +50,11 @@ export function Header({ brand, unread: initialUnread, user, workspace, workspac
 
   return (
     // Installed app on iPhone: the bar sits below the clock/notch (safe-area padding on top).
-    <header className="sticky top-0 z-40 flex min-h-[calc(3rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-border bg-surface/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-surface/80 sm:gap-2 sm:px-4">
+    <header className="sticky top-0 z-40 flex min-h-[calc(3rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-white/10 bg-[var(--navigation-bg)] text-white px-2 pt-[env(safe-area-inset-top)] sm:gap-2 sm:px-4">
       {brand}
       {workspaces.length > 1 ? (
         <Menu label="Trocar workspace" align="start" trigger={(p) => (
-          <Button variant="ghost" size="sm" {...p} className="min-w-0 max-w-[9.5rem] font-medium text-fg sm:max-w-48">
+          <Button variant="ghost" size="sm" {...p} className="min-w-0 max-w-[9.5rem] font-medium text-white hover:bg-white/10 hover:text-white sm:max-w-48">
             <span className="wrap-anywhere whitespace-normal">{workspace.name}</span><ChevronsUpDown className="text-subtle" />
           </Button>
         )}>
@@ -71,12 +71,12 @@ export function Header({ brand, unread: initialUnread, user, workspace, workspac
       <div className="flex-1" />
 
       <Link href="/app/notificacoes" aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
-        className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-9">
+        className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-300 hover:bg-white/10 hover:text-white pointer-coarse:size-9">
         <Bell className="size-4" />
         {unread > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent ring-2 ring-surface" aria-hidden />}
       </Link>
 
-      <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>
+      <Button variant="ghost" size="icon-sm" className="text-zinc-300 hover:bg-white/10 hover:text-white" onClick={toggleTheme} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>
         {dark ? <Sun /> : <Moon />}
       </Button>
 

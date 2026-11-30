@@ -655,12 +655,12 @@ describe("Planejamento mensal em lote", () => {
     expect(await as(a.owner,q=>q("select id from content_items where id=any($1)",[[post,...copyIds]]))).toEqual([{id:post}]);
   });
 
-  it("cria um post e uma versão da arte para cada link",async()=>{
+  it.each([["static_post", "image"], ["carousel", "carousel"]])("importa %s por link com subdivisão",async(formatKey, kind)=>{
     const result = await as(a.manager,async q=>{
-      const [format] = await q("select id from content_formats where workspace_id=$1 and key='static_post'",[a.ws]);
-      const items = [1,2].map(i=>({title:"Arte em lote "+i,url:`https://example.org/arte${i}.png`}));
+      const [format] = await q("select id from content_formats where workspace_id=$1 and key=$2",[a.ws, formatKey]);
+      const items = [1,2].map(i=>({title:"Arte em lote "+i,serviceId:a.serviceFotona,url:`https://example.org/arte${i}.png`}));
       await rpc(q,"create_linked_posts",[a.ws,a.clientA,format.id,"2027-01-05",JSON.stringify(items)]);
-      return q("select v.external_url from content_items c join deliverables d on d.content_id=c.id join deliverable_versions v on v.id=d.current_version_id where c.workspace_id=$1 and c.client_id=$2 and c.title like 'Arte em lote %' and d.kind='image' order by c.title",[a.ws,a.clientA]);
+      return q("select v.external_url from content_items c join deliverables d on d.content_id=c.id join deliverable_versions v on v.id=d.current_version_id where c.workspace_id=$1 and c.client_id=$2 and c.title like 'Arte em lote %' and d.kind=$3 and c.service_id=$4 order by c.title",[a.ws,a.clientA,kind,a.serviceFotona]);
     });
     expect(result.map(r=>r.external_url)).toEqual(["https://example.org/arte1.png","https://example.org/arte2.png"]);
   });

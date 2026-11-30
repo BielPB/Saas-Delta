@@ -122,14 +122,21 @@ export async function createPostsFromLinks(input: {
     if (items.length !== input.items.length) return fail("Revise os links antes de criar os posts.");
     const {data,error} = await sb.rpc("create_linked_posts",{p_ws:ctx.workspace.id,p_client:input.clientId,p_format:input.formatId,
       p_planned:planned,p_items:items.map((it,i)=>({...it,title:it.title.trim().slice(0,200) || `Post ${i+1}`}))});
-    if (error) return fail(error);
-    revalidatePath("/app","layout");
-    return {ok:true,data:{created:data},message:`${data} post(s) criado(s) com link.`};
+    if (!error) {
+      revalidatePath("/app", "layout");
+      return { ok: true, data: { created: data }, message: `${data} post(s) criado(s) com link.` };
+    }
+    // PostgREST rejected the call before executing it. Older installations can
+    // still import via the same two authenticated operations as individual posts.
+    if (error.code !== "PGRST202") {
+      if (error.code === "P0002") return fail("O formato escolhido precisa ter uma entrega de imagem ou carrossel.");
+      return fail(error);
+    }
   }
   let created = 0;
   const problems: string[] = [];
   for (const [i, it] of items.entries()) {
-    const title = it.title.trim().slice(0, 200) || `Vídeo ${i + 1}`;
+    const title = it.title.trim().slice(0, 200) || `${input.posts ? "Post" : "Vídeo"} ${i + 1}`;
     const { data: id, error } = await sb.rpc("create_content", {
       p_ws: ctx.workspace.id, p_client: input.clientId, p_format: input.formatId, p_title: title,
       p_fields: { service_id: it.serviceId && isUuid(it.serviceId) ? it.serviceId : "", planned_publish_at: planned },
@@ -141,16 +148,16 @@ export async function createPostsFromLinks(input: {
       continue;
     }
     created++;
-    const { data: dels } = await sb.from("deliverables").select("id, kind").eq("content_id", id as string).in("kind", ["video", "raw_footage"]).order("position");
+    const { data: dels } = await sb.from("deliverables").select("id, kind").eq("content_id", id as string).in("kind", input.posts ? ["image", "carousel"] : ["video", "raw_footage"]).order("position");
     const target = (dels ?? []).find((d) => d.kind === "video") ?? dels?.[0];
     const { error: vErr } = target
       ? await sb.rpc("add_deliverable_version", { p_deliverable: target.id, p_text: null, p_asset_ids: [], p_external_url: it.url, p_reason: null })
       : { error: { message: "no_video" } };
-    if (vErr) problems.push(`“${title}” foi criado sem o vídeo (cole o link no post)`);
+    if (vErr) problems.push(`“${title}” foi criado, mas precisa que o link seja anexado no post`);
   }
 
   revalidatePath(`/app/clientes/${input.clientId}`);
   revalidatePath("/app/pipeline");
-  const msg = `${created} post${created === 1 ? "" : "s"} criado${created === 1 ? "" : "s"} com o vídeo.`;
+  const msg = `${created} post${created === 1 ? "" : "s"} criado${created === 1 ? "" : "s"} no planejamento.`;
   return { ok: true, data: { created }, message: problems.length ? `${msg} Atenção: ${problems.slice(0, 3).join("; ")}.` : msg };
 }
