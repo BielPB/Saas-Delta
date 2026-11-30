@@ -108,7 +108,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           show={["q", "formato", "aprovacao", "responsavel"]} />
       </div>
 
-      <PipelineBoard canPublish={ctx.can("publications.manage")} canSubmit={ctx.can("approvals.manage") || ctx.can("tasks.manage")} items={items}
+      <PipelineBoard canDelete={ctx.can("contents.delete")} canPublish={ctx.can("publications.manage")} canSubmit={ctx.can("approvals.manage") || ctx.can("tasks.manage")} items={items}
         create={ctx.can("contents.manage") ? createOptions : undefined} />
     </>
   );

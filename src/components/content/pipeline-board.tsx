@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Check } from "lucide-react";
+import { ArrowRightLeft, Check, Trash2 } from "lucide-react";
 import type { ApprovalStatus, ContentStage, DeliverableKind } from "@/lib/domain";
 import { boardColumns, columnToWork } from "@/lib/board";
 import { NewPostButton, type NewPostOptions } from "./new-post-button";
-import { useToast } from "@/components/ui/overlay";
-import { setPostStatus, submitPost } from "@/app/app/clientes/[id]/post-actions";
+import { Button } from "@/components/ui/button";
+import { Dialog, useToast } from "@/components/ui/overlay";
+import { deleteClientPost, setPostStatus, submitPost } from "@/app/app/clientes/[id]/post-actions";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/primitives";
@@ -29,14 +30,27 @@ const readyNote = (i: BoardItem) =>
   i.stage === "client_approval" ? "Na aprovação" : i.stage === "adjustments" ? "Em ajustes" : i.stage === "ready" ? "Pronto para publicar"
     : i.stage === "scheduled" ? "Agendado" : i.stage === "published" ? "Publicado" : "";
 
-export function PipelineBoard({ items, canPublish, canSubmit = false, create }: { items: BoardItem[]; canPublish: boolean; canSubmit?: boolean; create?: NewPostOptions }) {
+export function PipelineBoard({ items, canDelete, canPublish, canSubmit = false, create }: { items: BoardItem[]; canDelete: boolean; canPublish: boolean; canSubmit?: boolean; create?: NewPostOptions }) {
   const [dialog, setDialog] = useState<{ mode: "schedule" | "confirm"; item: BoardItem } | null>(null);
+  const [removing, setRemoving] = useState<BoardItem | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const toast = useToast();
   const router = useRouter();
   const colOf = (i: BoardItem) => i.column ?? boardColumns.find((c) => c.stages.includes(i.stage))?.key ?? "script";
+
+  function confirmDelete() {
+    if (!removing?.clientId || pending) return;
+    const { id, clientId } = removing;
+    start(async () => {
+      const result = await deleteClientPost(clientId, id);
+      if (!result.ok) { toast.error(result.error); return; }
+      setRemoving(null);
+      toast.success("Post excluído.");
+      router.refresh();
+    });
+  }
 
   /** Drag to a production column = change the post status; drop on "Pronto" = release to the client. */
   const onDrop = (to: string) => {
@@ -94,6 +108,11 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
                         <span className="tabular text-xs text-muted">
                           {i.due ? "Prazo "+formatDate(i.due) : i.planned ? formatDate(i.planned) : "Sem previsão"}
                         </span>
+                        {canDelete && i.clientId && (
+                          <Button size="icon-sm" variant="ghost" disabled={pending}
+                            title="Excluir post" aria-label={`Excluir post #${i.code} · ${i.title}`}
+                            onClick={() => setRemoving(i)}><Trash2 /></Button>
+                        )}
                         {i.movable && i.clientId && !col.ready && (
                           // Native picker: opens as the phone's own sheet and is never clipped by the scrolling board.
                           <label className="relative -mr-2 hidden size-9 items-center justify-center rounded-md text-muted pointer-coarse:inline-flex">
@@ -159,6 +178,12 @@ export function PipelineBoard({ items, canPublish, canSubmit = false, create }: 
           );
         })}
       </div>
+      {removing && <Dialog open title="Excluir post?" size="sm" onClose={() => { if (!pending) setRemoving(null); }}
+        description={`#${removing.code} · ${removing.title}${removing.client ? " · " + removing.client : ""}`}
+        footer={<><Button disabled={pending} onClick={() => setRemoving(null)}>Cancelar</Button>
+          <Button variant="danger" disabled={pending} onClick={confirmDelete}>{pending ? "Excluindo…" : "Excluir post"}</Button></>}>
+        <p className="text-sm text-muted">O post será removido do pipeline e dos links de aprovação. As tarefas em aberto deste post serão canceladas.</p>
+      </Dialog>}
       {dialog && (
         <PublicationDialog mode={dialog.mode} onClose={() => setDialog(null)} defaults={{ at: dialog.item.planned }}
           content={{ id: dialog.item.id, label: `#${dialog.item.code} ${dialog.item.title}`, approved: dialog.item.approval === "approved" }} />

@@ -79,7 +79,7 @@ export default async function ContentsPage({ searchParams }: { searchParams: Pro
           <ContentTable rows={rows} thumb={thumb} selectable={ctx.can("contents.manage")} formId="bulk" />
         </Panel>
       ) : view === "kanban" ? (
-        <PipelineBoard canSubmit={ctx.can("approvals.manage") || ctx.can("tasks.manage")} items={rows.map((r) => ({
+        <PipelineBoard canDelete={ctx.can("contents.delete")} canSubmit={ctx.can("approvals.manage") || ctx.can("tasks.manage")} items={rows.map((r) => ({
           id: r.id, code: r.code, title: r.title, client: r.clients?.name ?? "", stage: r.stage, approval: r.approval_status,
           column: columnOf(r), movable: !r.template_id, clientId: r.client_id,
           thumb: thumb(r), aspect: r.content_formats?.aspect_ratio ?? null, planned: r.scheduled_at ?? r.planned_publish_at, due: r.due_at,
