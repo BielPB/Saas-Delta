@@ -103,7 +103,7 @@ export function Shell({ sections, clientsNav, canManageClients, children, unread
           </div>}
       </Dialog>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable_both-edges]">
         <Header
           brand={<Link href="/app" aria-label="Delta — visão geral" className="mr-1 flex shrink-0 items-center"><Logo compact onDark /></Link>}
           unread={unread} user={user} workspace={workspace} workspaces={workspaces}

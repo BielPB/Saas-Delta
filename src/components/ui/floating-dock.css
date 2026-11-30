@@ -1,3 +1,6 @@
+html:has(.app-shell) {
+  overscroll-behavior-y: none;
+}
 .app-shell {
   position: relative;
   --dock-clearance: 82px;
