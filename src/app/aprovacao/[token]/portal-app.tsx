@@ -1,4 +1,5 @@
 "use client";
+import { VideoThumbnail } from "@/components/content/video-thumbnail";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, Copy, ImageIcon, Loader2, Play, X } from "lucide-react";
@@ -278,7 +279,7 @@ export function PortalApp({ token, data, media, initialContent }: { initialConte
                         <img src={(thumb || linkThumb)!} alt="" referrerPolicy="no-referrer" loading="lazy" className="absolute inset-0 size-full object-cover"
                           onError={(e) => { e.currentTarget.style.display = "none"; }} />
                       )}
-                      {videoSrc && <video src={`${videoSrc}#t=0.5`} muted playsInline preload="metadata" aria-hidden className="absolute inset-0 size-full object-cover" />}
+                      {videoSrc && <VideoThumbnail src={`${videoSrc}#t=0.5`} className="absolute inset-0 size-full object-cover" />}
                       {isVideo && <Play className="absolute right-1.5 top-1.5 size-4 fill-white text-white drop-shadow" aria-hidden />}
                       {st === "approved" && <span className="absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-accent text-accent-fg shadow"><Check className="size-3.5" strokeWidth={3} aria-hidden /></span>}
                       {st === "rejected" && <span className="absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-[var(--tone-danger-fg)] text-white shadow"><X className="size-3.5" strokeWidth={3} aria-hidden /></span>}

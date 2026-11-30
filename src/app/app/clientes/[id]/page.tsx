@@ -62,8 +62,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const isGrid = tab === "posts" || tab === "reels" || tab === "stories";
 
   const [{ data: services }, formats, nextDelivery] = await Promise.all([
-    sb.from("client_services").select("*").eq("client_id", id).order("name"),
-    listFormats(ctx.workspace.id),
+    isGrid || tab === "visao" || tab === "servicos"
+      ? sb.from("client_services").select("*").eq("client_id", id).order("name")
+      : Promise.resolve({ data: [] }),
+    isGrid || tab === "aprovacoes" ? listFormats(ctx.workspace.id) : Promise.resolve([]),
     loadNextDelivery(ctx.workspace.id, id),
   ]);
   const batches = isGrid && ctx.can("contents.delete") ? await sb.from("month_copy_batches")
@@ -254,35 +256,28 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
   const m0 = `${ym}-01T00:00:00Z`; const m1 = `${shiftMonth(ym, 1)}-01T00:00:00Z`;
   const [{ data }, members] = await Promise.all([
     groupFormats.length
-      ? sb.from("content_items").select(`${contentSelect}, work_status, editor_id`).eq("workspace_id", ws).eq("client_id", clientId).is("archived_at", null)
+      ? sb.from("content_items").select("id,title,format_id,stage,approval_status,production_status,publication_status,work_status,editor_id,planned_publish_at,comments(count),content_assignees(user_id)").eq("workspace_id", ws).eq("client_id", clientId).is("archived_at", null)
         .neq("publication_status", "cancelled").in("format_id", groupFormats.map((f) => f.id))
         .or(`and(planned_publish_at.gte.${m0},planned_publish_at.lt.${m1}),and(planned_publish_at.is.null,created_at.gte.${m0},created_at.lt.${m1})`)
         .order("planned_publish_at", { ascending: true, nullsFirst: false }).order("code").limit(300)
       : Promise.resolve({ data: [] as unknown[] }),
     memberMap(ws),
   ]);
-  const rows = (data ?? []) as unknown as Array<ContentRow & { work_status: string; editor_id: string | null }>;
-  const ids = rows.map((r) => r.id);
-  const [thumbs, { data: ass }, { data: com }] = await Promise.all([
-    postThumbs(ids),
-    ids.length ? sb.from("content_assignees").select("content_id, user_id").in("content_id", ids) : Promise.resolve({ data: [] as unknown[] }),
-    ids.length ? sb.from("comments").select("content_id").in("content_id", ids) : Promise.resolve({ data: [] as unknown[] }),
-  ]);
-  const assignBy = new Map<string, string[]>();
-  for (const a of (ass ?? []) as Array<{ content_id: string; user_id: string }>) assignBy.set(a.content_id, [...(assignBy.get(a.content_id) ?? []), a.user_id]);
-  const commentsBy = new Map<string, number>();
-  for (const c of (com ?? []) as Array<{ content_id: string }>) commentsBy.set(c.content_id, (commentsBy.get(c.content_id) ?? 0) + 1);
+  const rows = (data ?? []) as Array<Pick<ContentRow, "id" | "title" | "format_id" | "stage" | "approval_status" | "production_status" | "publication_status" | "planned_publish_at"> & {
+    work_status: string; editor_id: string | null; comments: { count: number }[]; content_assignees: { user_id: string }[];
+  }>;
+  const thumbs = await postThumbs(rows.map(r => r.id));
   const fmtByKey = new Map(formats.map((f) => [f.id, f]));
   const dateFmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Fortaleza" });
 
   const posts: GridPost[] = rows.map((r, i) => {
-    const people = [...new Set([...(assignBy.get(r.id) ?? []), ...(r.editor_id ? [r.editor_id] : [])])]
+    const people = [...new Set([...r.content_assignees.map(a => a.user_id), ...(r.editor_id ? [r.editor_id] : [])])]
       .map((u) => members.get(u)).filter(Boolean).map((m) => ({ name: m!.full_name, avatar: m!.avatar_url }));
     const t = thumbs.get(r.id);
     return {
-      id: r.id, number: i + 1, title: r.title, format: r.content_formats?.name ?? "Post", formatKey: fmtByKey.get(r.format_id)?.key ?? "",
+      id: r.id, number: i + 1, title: r.title, format: fmtByKey.get(r.format_id)?.name ?? "Post", formatKey: fmtByKey.get(r.format_id)?.key ?? "",
       inApproval: r.stage === "client_approval" && r.production_status === "done" && ["not_sent", "awaiting", "partially_approved"].includes(r.approval_status),
-      status: postStatus(r), thumb: t?.url ?? null, link: t?.link ?? false, video: t?.video ?? null, people, comments: commentsBy.get(r.id) ?? 0,
+      status: postStatus(r), thumb: t?.url ?? null, link: t?.link ?? false, video: t?.video ?? null, people, comments: r.comments[0]?.count ?? 0,
       date: r.planned_publish_at ? dateFmt.format(new Date(r.planned_publish_at)) : null,
     };
   });

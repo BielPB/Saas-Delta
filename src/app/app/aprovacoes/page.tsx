@@ -16,10 +16,10 @@ export const metadata: Metadata = { title: "Aprovações" };
 export default async function ApprovalsPage() {
   const ctx = await requirePermission("approvals.manage");
   const sb = await createClient();
-  const [{ data: batches }, { data: pending }] = await Promise.all([
+  const [{ data: batches }, { count: pending }] = await Promise.all([
     sb.from("approval_batches").select("id, name, status, created_at, submitted_at, due_at, clients(name), approval_batch_items(content_id,position), approval_links(id, expires_at, revoked_at, last_accessed_at)")
       .eq("workspace_id", ctx.workspace.id).order("created_at", { ascending: false }).limit(100),
-    sb.from("content_items").select("id, approval_status").eq("workspace_id", ctx.workspace.id).in("approval_status", ["awaiting", "partially_approved"]).is("archived_at", null),
+    sb.from("content_items").select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspace.id).in("approval_status", ["awaiting", "partially_approved"]).is("archived_at", null),
   ]);
   const previews = new Map((batches ?? []).map(b => [b.id, [...b.approval_batch_items]
     .sort((a, c) => a.position - c.position || a.content_id.localeCompare(c.content_id)).slice(0, 3)]));
@@ -29,7 +29,7 @@ export default async function ApprovalsPage() {
   const thumbs = new Map((await Promise.all(groups.map(postThumbs))).flatMap(group => [...group]));
   return (
     <>
-      <PageHeader title="Aprovações" description={`${(pending ?? []).length} conteúdo(s) aguardando avaliação do cliente.`}
+      <PageHeader title="Aprovações" description={`${pending ?? 0} conteúdo(s) aguardando avaliação do cliente.`}
         actions={<ButtonLink href="/app/aprovacoes/novo" variant="primary"><Plus /> Gerar link de aprovação</ButtonLink>} />
       <Panel padded={false}>
         {(batches ?? []).length === 0 ? (

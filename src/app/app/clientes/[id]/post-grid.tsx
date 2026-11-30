@@ -1,4 +1,5 @@
 "use client";
+import { VideoThumbnail } from "@/components/content/video-thumbnail";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -273,7 +274,7 @@ export function MediaPreview({ thumb, video, link, isVideo: videoFormat, classNa
             isVideo ? "object-cover" : "object-contain p-1")} />
       )}
       {showVideo && (
-        <video src={`${video}#t=0.5`} muted playsInline preload="metadata" aria-hidden className="absolute inset-0 size-full object-cover" />
+        <VideoThumbnail src={`${video}#t=0.5`} className="absolute inset-0 size-full object-cover" />
       )}
       {showPlay && isVideo && (showImage || showVideo) && (
         <span className="absolute inset-0 flex items-center justify-center">

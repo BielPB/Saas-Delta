@@ -82,7 +82,7 @@ export function ReviewPlayer({ src, aspect, poster, priority }: { priority: bool
   return <div className="review-player" ref={root} data-expanded={expanded} data-idle={hidden && playing && !error}
     onPointerMove={reveal} onPointerDown={reveal} onFocus={reveal} onKeyDown={reveal}>
     <div className="review-screen" style={{ aspectRatio: videoAspect ?? aspect }}>
-      <video ref={video} src={src} poster={poster} playsInline preload={priority ? "auto" : "none"} controlsList="nodownload noremoteplayback"
+      <video ref={video} src={src} poster={poster} playsInline preload={priority ? "metadata" : "none"} controlsList="nodownload noremoteplayback"
         disablePictureInPicture disableRemotePlayback onClick={reveal}
         onPlaying={() => { setPlaying(true); setWaiting(false); reveal(); }}
         onPause={() => { setPlaying(false); setHidden(false); setWaiting(false); clearTimeout(timer.current); }}

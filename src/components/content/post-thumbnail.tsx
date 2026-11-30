@@ -1,4 +1,5 @@
 "use client";
+import { VideoThumbnail } from "@/components/content/video-thumbnail";
 import { useState } from "react";
 import { ImageIcon } from "lucide-react";
 
@@ -13,7 +14,7 @@ export function PostThumbnail({ media }: { media?: Preview }) {
         // eslint-disable-next-line @next/next/no-img-element -- private signed URLs and external posters
         <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(src)} className="size-full object-cover" />
       ) : (
-        <video src={src + "#t=0.1"} muted playsInline preload="metadata" onError={() => setFailed(src)} className="size-full object-cover" />
+        <VideoThumbnail src={src + "#t=0.1"} onError={() => setFailed(src)} className="size-full object-cover" />
       ) : <ImageIcon className="size-4" />}
     </span>
   );
