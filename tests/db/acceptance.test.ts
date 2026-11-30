@@ -682,3 +682,15 @@ it("exclui somente o lote escolhido e bloqueia o acesso pelo link antigo", async
   expect((await openPortal(other.token)).ok).toBe(true);
   expect(await as(a.manager, q => q("select id from content_items where id=$1", [post]))).toEqual([{ id: post }]);
 });
+
+it("mostra o título do lote na prévia pública somente para links ativos sem PIN", async () => {
+  const post = await createReels(a, "Vídeo de prévia");
+  await produceAll(a, post);
+  const batch = await sendBatch([post]);
+  const locked = await sendBatch([post], { pin: "4821" });
+  const label = (token: string) => asAnon(q => rpc(q, "approval_share_label", [token]));
+  expect(await label(batch.token)).toBe("Lote semanal");
+  expect(await label(locked.token)).toBeNull();
+  await as(a.manager, q => rpc(q, "revoke_approval_link", [batch.link_id]));
+  expect(await label(batch.token)).toBeNull();
+});

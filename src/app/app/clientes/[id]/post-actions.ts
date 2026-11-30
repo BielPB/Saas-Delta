@@ -194,7 +194,14 @@ export async function sendVideosForApproval(clientId: string, ym: string, conten
     pin = String(randomInt(10000)).padStart(4, "0"); // client or workspace requires a PIN
     ({ data, error } = await create(pin));
   }
-  if (error) return fail(error.message.includes("no_reviewed_videos") ? "Nenhum vídeo deste mês está revisado e liberado para aprovação." : error);
+  if (error) {
+    if (["PGRST202", "42883", "42P01", "42703"].includes(error.code)) {
+      return fail("A geração de links de vídeo precisa da atualização de links de aprovação no Supabase.");
+    }
+    if (error.message.includes("no_reviewed_videos")) return fail("Nenhum vídeo deste mês está revisado e liberado para aprovação.");
+    console.error("create_video_link", { code: error.code });
+    return fail(error);
+  }
   const r = data as { token: string; sent: number };
   refresh(clientId);
   return { ok: true, data: { url: `${await appOrigin()}/aprovacao/${r.token}`, pin, sent: r.sent, skipped: ids.length - r.sent } };

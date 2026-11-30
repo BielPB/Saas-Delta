@@ -5,11 +5,25 @@ import { PortalApp } from "./portal-app";
 import { PortalGate, Unavailable } from "./gate";
 import { brandCss } from "@/lib/brand";
 
-export const metadata: Metadata = {
-  title: "Aprovação de conteúdos",
-  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
-  referrer: "no-referrer",
-};
+import { appOrigin } from "@/lib/origin";
+
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const { data: label } = TOKEN_RE.test(token) && isConfigured()
+    ? await portalRpc().rpc("approval_share_label", { p_token: token })
+    : { data: null };
+  const title = typeof label === "string" && label ? label : "Preview de feed · Ninne CRM";
+  const description = "Confira as publicações, aprove os conteúdos ou peça ajustes à equipe.";
+  const image = { url: new URL("/brand/preview-feed.jpg", await appOrigin()).href, width: 1200, height: 630, alt: "Ninne CRM — Preview de feed" };
+  return {
+    title: { absolute: title },
+    description,
+    openGraph: { title, description, type: "website", locale: "pt_BR", siteName: "Ninne CRM", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+    robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+    referrer: "no-referrer",
+  };
+}
 export const viewport: Viewport = { themeColor: "#171717", width: "device-width", initialScale: 1 };
 
 export default async function PortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ conteudo?: string }> }) {

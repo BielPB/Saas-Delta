@@ -8,6 +8,7 @@ import { sendVideosForApproval } from "./post-actions";
 
 /** "Link dos vídeos": reviewed videos of the month in one link, which the client watches as a list. */
 export function VideoApprovalButton({ clientId, clientName, ym, contentIds }: { clientId: string; clientName: string; ym: string; contentIds: string[] }) {
+  const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState<{ url: string; pin: string | null; sent: number; skipped: number } | null>(null);
   const [pending, start] = useTransition();
@@ -17,15 +18,16 @@ export function VideoApprovalButton({ clientId, clientName, ym, contentIds }: { 
   const monthLabel = `${m}/${y}`;
 
   const send = () => start(async () => {
+    setError(null);
     const r = await sendVideosForApproval(clientId, ym, contentIds);
-    if (!r.ok) { toast.error(r.error); return; }
+    if (!r.ok) { setError(r.error); return; }
     setConfirm(false); setResult(r.data!); router.refresh();
   });
   const message = result ? `Vídeos — ${clientName} · ${monthLabel}\nAssista e aprove os vídeos:\n${result.url}${result.pin ? "\n(o PIN segue em outra mensagem)" : ""}` : "";
 
   return (
     <>
-      <Button size="sm" onClick={() => setConfirm(true)} disabled={!contentIds.length}><Send /> Link dos vídeos</Button>
+      <Button size="sm" onClick={() => { setError(null); setConfirm(true); }} disabled={!contentIds.length}><Send /> Link dos vídeos</Button>
 
       <Dialog open={confirm} onClose={() => setConfirm(false)} size="sm" title={`Link com os vídeos de ${monthLabel}`}
         description="O cliente abre e vê os vídeos revisados em sequência, com Aprovar e Pedir ajuste embaixo de cada um."
@@ -36,6 +38,7 @@ export function VideoApprovalButton({ clientId, clientName, ym, contentIds }: { 
           <li>• Vídeos em produção ou em ajuste ficam de fora.</li>
           <li>• É um link separado do link do mês (preview do feed).</li>
         </ul>
+        {error && <p role="alert" className="mt-3 text-sm text-[var(--tone-danger-fg)]">{error}</p>}
       </Dialog>
 
       <Dialog open={result !== null} onClose={() => setResult(null)} size="sm" title="Link dos vídeos pronto"
