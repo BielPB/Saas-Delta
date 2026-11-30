@@ -53,6 +53,24 @@ export async function createTask(_: ActionResult | null, form: FormData): Promis
   return { ok: true, message: "Tarefa criada." };
 }
 
+export async function renameTask(id: string, previous: string, title: string): Promise<ActionResult> {
+  const parsed = taskSchema.shape.title.safeParse(title);
+  if (!isUuid(id) || !parsed.success) return fail("Informe um título de até 200 caracteres.");
+  const ctx = await getContext();
+  const sb = await createClient();
+  // The tasks update policy allows the assignee and managers with access to the client.
+  const { data, error } = await sb.from("tasks").update({ title: parsed.data })
+    .eq("id", id).eq("workspace_id", ctx.workspace.id).eq("title", previous).select("assignee_id").maybeSingle();
+  if (error) return fail(error);
+  if (!data) return fail("A tarefa mudou ou você perdeu o acesso. Atualize a lista antes de editar.");
+  if (data.assignee_id) {
+    const origin = await appOrigin();
+    after(() => syncPersonIfConnected(ctx.workspace.id, data.assignee_id, origin));
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
 export async function updateTask(id: string, patch: { assignee_id?: string | null; due_at?: string | null; priority?: string; description?: string; checklist?: unknown }) {
   const ctx = await getContext();
   const sb = await createClient();

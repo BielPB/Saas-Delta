@@ -69,7 +69,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </div>
       {situacao === "sem_responsavel" && <p className="mb-2 text-xs text-muted">Mostrando tarefas abertas sem responsável.</p>}
       <section className="rounded-lg border border-border bg-surface">
-        <TaskList tasks={tasks} members={mm} currentUser={ctx.user.id} canManage={ctx.can("tasks.manage")} showAssigneeName
+        <TaskList teamView tasks={tasks} members={mm} currentUser={ctx.user.id} canManage={ctx.can("tasks.manage")} showAssigneeName
           empty={f.status ? `Nenhuma tarefa ${taskStatus[f.status].label.toLowerCase()}.` : "Nenhuma tarefa neste filtro."} />
       </section>
       <div className="mt-2 flex items-center justify-between text-xs text-muted">

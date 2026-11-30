@@ -4,15 +4,17 @@ import { isTaskOverdue } from "@/lib/domain";
 import { relative } from "@/lib/format";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
 import { PriorityBadge, TaskStatusBadge } from "@/components/content/badges";
+import { RenameTask } from "./rename-task";
 import { TaskQuickActions } from "./task-actions";
 
-export function TaskList({ tasks, members, empty, showAssignee = true, showAssigneeName, currentUser, canManage }: {
+export function TaskList({ tasks, members, empty, showAssignee = true, showAssigneeName, teamView = false, currentUser, canManage }: {
   tasks: TaskRow[];
   members: Map<string, MemberRow>;
   empty?: string;
   showAssignee?: boolean;
   /** Show the first name next to the avatar (lists that mix people). */
   showAssigneeName?: boolean;
+  teamView?: boolean;
   currentUser: string;
   canManage: boolean;
 }) {
@@ -29,9 +31,13 @@ export function TaskList({ tasks, members, empty, showAssignee = true, showAssig
           // Phones: title + actions on the first line, badges and person on a second line (they used to squeeze the title to nothing).
           <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:flex-nowrap">
             <div className="min-w-0 flex-1">
-              <Link href={`/app/tarefas/${t.id}`} className="block wrap-anywhere whitespace-normal text-[13px] font-medium hover:underline pointer-coarse:text-sm">{t.title}</Link>
+              <div className="flex items-center gap-1">
+                <Link href={`/app/tarefas/${t.id}`} className="block wrap-anywhere whitespace-normal text-[13px] font-medium hover:underline pointer-coarse:text-sm">{t.title}</Link>
+                {teamView && (mine || canManage) && <RenameTask key={t.title} id={t.id} title={t.title} post={t.content_items ? `Post #${t.content_items.code} · ${t.content_items.title}` : undefined} />}
+              </div>
+              {teamView && t.content_items && <p className="wrap-anywhere text-xs text-muted">Post #{t.content_items.code} · {t.content_items.title}</p>}
               <p className="wrap-anywhere whitespace-normal text-xs text-muted">
-                {[t.clients?.name, t.content_items ? `#${t.content_items.code}` : null, t.due_at ? `prazo ${relative(t.due_at)}` : null].filter(Boolean).join(" · ")}
+                {[t.clients?.name, !teamView && t.content_items ? `#${t.content_items.code}` : null, t.due_at ? `prazo ${relative(t.due_at)}` : null].filter(Boolean).join(" · ")}
               </p>
             </div>
             {(priority || status || showAssignee) && (
