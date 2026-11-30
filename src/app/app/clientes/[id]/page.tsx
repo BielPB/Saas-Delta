@@ -106,13 +106,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         ) : <p className="text-sm">Nenhum conteúdo em aberto com data definida.</p>}
       </section>
 
-      <ToggleGroup active={tab} aria-label="Seções do cliente" className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 mb-4 flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-border bg-bg">
+      <ToggleGroup active={tab} aria-label="Seções do cliente" className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 mb-4 flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-surface p-1 shadow-sm">
         {tabs.map((t, i) => (
           <span key={t.key} className="flex shrink-0 items-center first:ml-auto last:mr-auto">
             {i === 3 && <span className="mx-2 h-4 w-px bg-border" aria-hidden />}
             <ToggleLink animatePress={false} value={t.key} href={tabHref(t.key)} scroll={false}
-              className="relative flex min-h-9 items-center whitespace-nowrap border-b-2 border-transparent px-2.5 text-[13px] text-muted hover:text-fg pointer-coarse:h-11"
-              activeClassName="border-accent-ink text-fg">{t.label}</ToggleLink>
+              className="relative flex min-h-9 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-offset-[-2px] pointer-coarse:h-11"
+              activeClassName="bg-accent-soft font-semibold text-accent-ink hover:bg-accent-soft hover:text-accent-ink">{t.label}</ToggleLink>
           </span>
         ))}
       </ToggleGroup>
