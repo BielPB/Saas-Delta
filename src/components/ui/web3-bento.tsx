@@ -43,6 +43,7 @@ function cumulative(days: number[]) {
 
 function Trend({ days, previous, elapsed }: Pick<DashboardProps, "days" | "previous" | "elapsed">) {
   const [range, setRange] = useState(0);
+  const [inspected, inspect] = useState<number | null>(null);
   const span = range || days.length;
   const current = cumulative(days.slice(0, Math.min(span, elapsed)));
   const prior = cumulative(previous.slice(0, span));
@@ -50,29 +51,48 @@ function Trend({ days, previous, elapsed }: Pick<DashboardProps, "days" | "previ
   const points = (values: number[]): [number, number][] => values.map((n, i) => [4 + 492 * i / (span - 1), 160 - 150 * n / max]);
   const line = points(current);
   const last = line.at(-1);
+  const comparison = points(prior);
+  const active = inspected === null ? last : line[inspected] ?? comparison[inspected];
+  const ticks = [...new Set([max, Math.round(max / 2), 0])];
+  const tickY = (n: number) => 160 - 150 * n / max;
   const path = curve(line);
   return <section className="delta-bento-trend">
     <header><h2>Evolução das aprovações</h2><div className="delta-bento-pills" aria-label="Período do gráfico">
-      {[7, 14, 0].map(n => <button type="button" className="df-press" key={n} onClick={() => setRange(n)} aria-pressed={range === n}>{n ? `1–${n}` : "Mês"}</button>)}
+      {[7, 14, 0].map(n => <button type="button" className="df-press" key={n} onClick={() => { setRange(n); inspect(null); }} aria-pressed={range === n}>{n ? `1–${n}` : "Mês"}</button>)}
     </div></header>
     <div className="delta-bento-legend">
       <div><small>Mês selecionado</small><strong>{current.at(-1) ?? 0}</strong></div>
       <div><small>Mês anterior</small><strong>{prior.at(-1) ?? 0}</strong></div>
     </div>
-    <div className="delta-trend-inspector"><svg viewBox="0 0 500 170" preserveAspectRatio="none" className="delta-bento-plot" role="img" aria-label={`Aprovações acumuladas até o dia ${span}. Mês selecionado: ${current.at(-1) ?? 0}. Mês anterior: ${prior.at(-1) ?? 0}.`}>
-      <defs><linearGradient id="delta-trend-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--highlight)" stopOpacity=".35"/><stop offset="1" stopColor="var(--highlight)" stopOpacity=".02"/></linearGradient></defs>
-      {[10,60,110,160].map(y => <path key={y} d={`M0 ${y}H500`} stroke="#393939" strokeDasharray="2 5"/>)}
+    <div className="delta-trend-frame">
+      <div className="delta-trend-scale" aria-hidden>{ticks.map(n => <span key={n} style={{ top: `${tickY(n) / 170 * 100}%` }}>{n}</span>)}</div>
+      <div className="delta-trend-inspector" onPointerLeave={e => { if (e.pointerType === "mouse") inspect(null); }}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) inspect(null); }}
+        onKeyDown={e => { if (e.key === "Escape") inspect(null); }}><svg viewBox="0 0 500 170" preserveAspectRatio="none" className="delta-bento-plot" role="img" aria-label={`Aprovações acumuladas até o dia ${span}. Mês selecionado: ${current.at(-1) ?? 0}. Mês anterior: ${prior.at(-1) ?? 0}.`}>
+      <defs><linearGradient id="delta-trend-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--highlight)" stopOpacity=".35"/><stop offset="1" stopColor="var(--highlight)" stopOpacity=".02"/></linearGradient>
+        <pattern id="delta-trend-stripes" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M1 0V5" stroke="var(--highlight)" strokeOpacity=".09"/></pattern>
+      </defs>
+      {ticks.map(n => <path key={n} d={`M4 ${tickY(n)}H496`} stroke="white" strokeOpacity=".09" strokeDasharray="2 6"/>)}
       {last && <path d={`${path} L${last[0]} 160 H4 Z`} fill="url(#delta-trend-fill)"/>}
-      <path d={curve(points(prior))} fill="none" stroke="#af9dbf" strokeDasharray="4 5" vectorEffect="non-scaling-stroke"/>
-      <path d={path} fill="none" stroke="var(--highlight)" strokeWidth="2.4" vectorEffect="non-scaling-stroke"/>
-      {last && <circle cx={last[0]} cy={last[1]} r="3.4" fill="var(--highlight)"/>}
+      {last && <path d={`${path} L${last[0]} 160 H4 Z`} fill="url(#delta-trend-stripes)"/>}
+      <path d={curve(comparison)} fill="none" stroke="#91a6a5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke"/>
+      <path d={path} fill="none" stroke="var(--highlight)" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+      {inspected !== null && active && <path d={`M${active[0]} 0V160 M4 ${active[1]}H496`} stroke="var(--highlight)" strokeOpacity=".5" strokeDasharray="3 5" vectorEffect="non-scaling-stroke"/>}
     </svg>
+      {active && <span aria-hidden className="delta-trend-dot" style={{ left: `${active[0] / 5}%`, top: `${active[1] / 1.7}%` }} />}
+      {inspected !== null && <div className="delta-trend-value" aria-hidden style={{ left: `clamp(4.5rem, ${(inspected / (span - 1)) * 100}%, calc(100% - 4.5rem))`,
+        ...(active && active[1] < 75 ? { bottom: "8%" } : { top: "4%" }) }}>
+        <b>Dia {inspected + 1}</b><span>Mês atual <strong>{current[inspected] ?? "—"}</strong></span>
+        <span>Mês anterior <strong>{prior[inspected] ?? "—"}</strong></span>
+      </div>}
       <div className="delta-trend-days">{Array.from({ length: span }, (_, i) => {
         const detail = `Dia ${i + 1} · Aprovações acumuladas. Mês selecionado: ${current[i] ?? "sem dados"}. Mês anterior: ${prior[i] ?? "sem dados"}.`;
-        return <button key={i} type="button" aria-label={detail} data-detail={detail} />;
+        return <button key={i} type="button" aria-label={detail} onFocus={() => inspect(i)} onClick={() => inspect(i)}
+          onPointerEnter={e => { if (e.pointerType === "mouse") inspect(i); }} />;
       })}</div>
     </div>
-    <div className="delta-bento-axis"><span>Dia 1</span><span>Dia {span}</span></div>
+    </div>
+    <div className="delta-bento-axis delta-trend-axis">{[1, Math.ceil(span / 2), span].map(d => <span key={d}>Dia {d}</span>)}</div>
   </section>;
 }
 

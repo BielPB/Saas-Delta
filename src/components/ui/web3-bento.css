@@ -146,3 +146,22 @@
   }
   .delta-bento-hero::after { transform:translate(36%,10%) scale(.78); opacity:.72 }
 }
+
+.delta-bento-grid .delta-bento-trend {
+  background: radial-gradient(ellipse at 82% 80%, color-mix(in srgb, var(--highlight) 9%, transparent), transparent 62%), #0b1b1c;
+}
+.delta-bento-trend h2 { font-size:1rem; font-weight:600; color:#f1f7f5 }
+.delta-bento-trend .delta-bento-legend { align-items:baseline; margin:20px 0 24px }
+.delta-bento-legend > div:first-child strong { font-size:clamp(2rem,3vw,2.8rem); line-height:1.2; letter-spacing:-.045em }
+.delta-bento-legend > div + div { color:#a1b2b0 }
+.delta-bento-legend > div + div small::before { border-color:#91a6a5 }
+.delta-trend-frame { display:flex; flex:1; min-height:160px; gap:8px }
+.delta-trend-scale { position:relative; min-width:3ch; font: .69rem var(--font-mono); color:#a1b2b0 }
+.delta-trend-scale span { position:absolute; right:0; transform:translateY(-50%) }
+.delta-trend-frame .delta-trend-inspector { min-width:0; margin:0 }
+.delta-trend-axis { margin:8px 0 0 calc(3ch + 8px) }
+.delta-trend-dot { position:absolute; width:9px; height:9px; transform:translate(-50%,-50%); border-radius:50%; background:#112120; border:2px solid var(--highlight); box-shadow:0 0 0 4px color-mix(in srgb,var(--highlight) 16%,transparent),0 0 18px var(--highlight); pointer-events:none }
+.delta-trend-value { position:absolute; z-index:1; width:9rem; transform:translateX(-50%); padding:8px 12px; border:1px solid #ffffff29; border-radius:10px; background:#142827f2; color:#dce8e5; font-size:.72rem; pointer-events:none; box-shadow:0 4px 16px #0003 }
+.delta-trend-value b { color:var(--highlight) }
+.delta-trend-value span { display:flex; justify-content:space-between; gap:8px }
+.delta-trend-days button:hover { background:transparent }
