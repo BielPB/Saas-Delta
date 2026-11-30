@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ImageIcon, Link2, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ImageIcon, Link2, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
@@ -10,7 +10,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { postStatusMeta, type PostStatusKey } from "@/lib/post-status";
 import { cn } from "@/lib/utils";
 import { createPost, deleteClientPost } from "./post-actions";
-import { MonthOperation } from "./month-operations";
+import { changePostsMonth } from "./client-actions";
 import { BulkVideoDialog } from "./bulk-video-dialog";
 import { VideoApprovalButton } from "./video-approval";
 
@@ -63,6 +63,29 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
   const openVideos = posts.filter((p) => VIDEO_FORMATS.has(p.formatKey) && p.inApproval).map((p) => p.id);
   const canSendVideos = Boolean(video?.canSend) && videoFormats.length > 0;
 
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const [destination, setDestination] = useState("");
+  const [moving, startMove] = useTransition();
+  const source = defaultDate.slice(0, 7);
+
+  function beginMove() {
+    const next = new Date(source + "-01T12:00:00Z");
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    setDestination(next.toISOString().slice(0, 7));
+    setSelection([]);
+  }
+
+  function moveSelected() {
+    if (!selection?.length || !destination || destination === source) return;
+    startMove(async () => {
+      const result = await changePostsMonth(clientId, selection, source, destination, null);
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success(selection.length === 1 ? "Post movido." : `${selection.length} posts movidos.`);
+      setSelection(null);
+      router.push(`/app/clientes/${clientId}?aba=${label.toLowerCase()}&mes=${destination}`, { scroll: false });
+    });
+  }
+
   return (
     <section aria-label={label}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -70,7 +93,7 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
           {present.length > 1 && [{ key: "all", name: "Todos" }, ...present].map((f) => {
             const n = f.key === "all" ? posts.length : posts.filter((p) => p.formatKey === f.key).length;
             return (
-              <button key={f.key} type="button" onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}
+              <button key={f.key} type="button" disabled={selection !== null} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}
                 className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors pointer-coarse:py-1.5",
                   filter === f.key ? "border-accent bg-accent text-accent-fg" : "border-border text-muted hover:text-fg")}>
                 {f.name} <span className="tabular opacity-70">{n}</span>
@@ -78,9 +101,9 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
             );
           })}
         </div>
-        {(canCreate || canSendVideos) && (
+        {selection === null && (canCreate || canSendVideos) && (
           <div className="flex flex-wrap items-center gap-2">
-            {canCreate && posts.length > 0 && <MonthOperation key={baseHref} clientId={clientId} ym={defaultDate.slice(0,7)} tab={label.toLowerCase()} posts={shown} />}
+            {canCreate && posts.length > 0 && <Button size="sm" onClick={beginMove}><CalendarDays /> Mover posts de mês</Button>}
             {canSendVideos && <VideoApprovalButton clientId={clientId} clientName={video!.clientName} ym={video!.ym} contentIds={openVideos} />}
             {canCreate && formats.length > 0 && <Button size="sm" onClick={() => setBulk(true)}><Link2 /> {label === "Posts" ? "Vários posts por link" : "Vários vídeos por link"}</Button>}
             {canCreate && <Button size="sm" variant="primary" onClick={() => setCreating(true)}><Plus /> Novo {label === "Stories" ? "story" : label === "Reels" ? "reels" : "post"}</Button>}
@@ -88,6 +111,23 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
         )}
       </div>
 
+      {selection !== null && (
+        <fieldset disabled={moving} className="mb-3 flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-3">
+          <legend className="px-1 text-sm font-semibold">Selecione os posts pela capa</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={shown.length > 0 && shown.every(p => selection.includes(p.id))}
+              onChange={e => setSelection(e.target.checked ? shown.map(p => p.id) : [])} /> Selecionar todos
+          </label>
+          <label className="flex max-w-full flex-wrap items-center gap-2 text-sm">Mês de destino
+            <Input className="w-auto max-w-full" type="month" value={destination} onChange={e => setDestination(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            <Button size="sm" onClick={() => setSelection(null)}>Cancelar</Button>
+            <Button size="sm" variant="primary" disabled={!selection.length || !destination || destination === source}
+              onClick={moveSelected}>{moving ? "Movendo…" : `Mover (${selection.length})`}</Button>
+          </div>
+        </fieldset>
+      )}
       {shown.length === 0 ? (
         <div key={filter} className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-14 text-center">
           <ImageIcon className="size-6 text-subtle" aria-hidden />
@@ -97,12 +137,11 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
         </div>
       ) : (
         <ul key={filter} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-          {shown.map((p) => (
-            <li key={p.id} className="relative">
-              <Link href={hrefFor[p.id]} scroll={false}
-                className="group block overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-border-strong">
+          {shown.map((p) => {
+            const cardClass = "group block overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-border-strong";
+            const card = <>
                 <div className="relative aspect-[4/5] bg-surface-2">
-                  <MediaPreview thumb={p.thumb} video={p.video ?? null} link={p.link} isVideo={!["static_post", "carousel"].includes(p.formatKey)} />
+                  <MediaPreview showPlay={selection === null} thumb={p.thumb} video={p.video ?? null} link={p.link} isVideo={!["static_post", "carousel"].includes(p.formatKey)} />
                   <span className="tabular absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-bold text-white">{String(p.number).padStart(2, "0")}</span>
                   {p.comments > 0 && (
                     <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
@@ -124,11 +163,22 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
                     {p.date && <span className="tabular text-[11px] text-subtle">{p.date}</span>}
                   </div>
                 </div>
-              </Link>
-              {canDelete && <button type="button" title="Excluir post" aria-label={`Excluir ${p.title}`} onClick={() => setRemoving(p)}
+            </>;
+            return <li key={p.id} className="relative">
+              {selection !== null ? (
+                <label className={cn(cardClass, "cursor-pointer focus-within:ring-2 focus-within:ring-fg", selection.includes(p.id) && "ring-2 ring-accent")}>
+                  {card}
+                  <span className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/75">
+                    <input type="checkbox" className="size-5 accent-accent" aria-label={`Selecionar ${p.title}`}
+                      checked={selection.includes(p.id)} disabled={moving}
+                      onChange={({ target: { checked } }) => setSelection(ids => checked ? [...(ids ?? []), p.id] : (ids ?? []).filter(id => id !== p.id))} />
+                  </span>
+                </label>
+              ) : <Link href={hrefFor[p.id]} scroll={false} className={cardClass}>{card}</Link>}
+              {selection === null && canDelete && <button type="button" title="Excluir post" aria-label={`Excluir ${p.title}`} onClick={() => setRemoving(p)}
                 className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/75 text-white hover:bg-black pointer-coarse:size-11"><Trash2 size={16}/></button>}
-            </li>
-          ))}
+            </li>;
+          })}
         </ul>
       )}
 
@@ -194,10 +244,10 @@ function NewPostDialog({ clientId, formats, services, defaultDate, onClose, href
  * frame of an uploaded video. A Drive file that is not shared publicly has no thumbnail: then the
  * placeholder underneath shows through.
  */
-export function MediaPreview({ thumb, video, link, isVideo: videoFormat, className }: {
+export function MediaPreview({ thumb, video, link, isVideo: videoFormat, className, showPlay = true }: {
   thumb: string | null; video: string | null; link: boolean;
   /** Format decides it (Reels/Stories = video, Post/Carrossel = image); falls back to the media type. */
-  isVideo?: boolean; className?: string;
+  isVideo?: boolean; className?: string; showPlay?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   const isVideo = videoFormat ?? (Boolean(video) || link);
@@ -222,7 +272,7 @@ export function MediaPreview({ thumb, video, link, isVideo: videoFormat, classNa
       {showVideo && (
         <video src={`${video}#t=0.5`} muted playsInline preload="metadata" aria-hidden className="absolute inset-0 size-full object-cover" />
       )}
-      {isVideo && (showImage || showVideo) && (
+      {showPlay && isVideo && (showImage || showVideo) && (
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"><Play className="ml-0.5 size-5 fill-white" aria-hidden /></span>
         </span>

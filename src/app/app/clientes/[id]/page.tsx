@@ -311,7 +311,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
   const defaultDate = `${ym}-${ym === new Date().toISOString().slice(0, 7) ? String(new Date().getDate()).padStart(2, "0") : "01"}T09:00`;
   return (
     <>
-      <PostGrid posts={posts} hrefFor={hrefFor} baseHref={baseHref} label={group.label} clientId={clientId}
+      <PostGrid key={baseHref} posts={posts} hrefFor={hrefFor} baseHref={baseHref} label={group.label} clientId={clientId}
         formats={groupFormats.map((f) => ({ id: f.id, name: f.name, key: f.key }))} services={services} canCreate={can.create} canDelete={can.remove} defaultDate={defaultDate}
         video={{ canSend: can.send, clientName, ym }} />
       {drawer}
