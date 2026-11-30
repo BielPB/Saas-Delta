@@ -33,7 +33,7 @@ const useTouch = () => useSyncExternalStore(subscribeTouch, () => window.matchMe
  * Without a key, or if the device can't play the file: phones get the still frame with a button that
  * opens the video in Drive; computers get Drive's player (it works there).
  */
-export function LinkEmbed({ url, aspect, audience = "team" }: { url: string; aspect?: string | null; audience?: "team" | "client" }) {
+export function LinkEmbed({ url, aspect, audience = "team", inlineDriveFallback = false }: { inlineDriveFallback?: boolean; url: string; aspect?: string | null; audience?: "team" | "client" }) {
   const link = parseMediaLink(url);
   const touch = useTouch();
   const ctxKey = useContext(DriveKey);
@@ -70,7 +70,7 @@ export function LinkEmbed({ url, aspect, audience = "team" }: { url: string; asp
       );
     }
 
-    if (link.kind === "drive" && touch) {
+    if (link.kind === "drive" && touch && !inlineDriveFallback) {
       return (
         <div>
           <a href={link.open} target="_blank" rel="noreferrer noopener" aria-label="Assistir o vídeo"
@@ -93,7 +93,7 @@ export function LinkEmbed({ url, aspect, audience = "team" }: { url: string; asp
 
     return (
       <div>
-        <div className="relative mx-auto w-full overflow-hidden rounded-2xl border border-border bg-black" style={frame}>
+        <div className="relative mx-auto w-full overflow-hidden rounded-2xl border border-border bg-black" style={link.kind === "drive" && touch ? { aspectRatio: "16 / 9" } : frame}>
           <iframe src={link.embed} title="Vídeo" className="absolute inset-0 size-full border-0"
             allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" />
         </div>

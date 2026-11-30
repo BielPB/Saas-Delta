@@ -12,6 +12,8 @@ import { Avatar, Badge, PageHeader } from "@/components/ui/primitives";
 import { ButtonLink } from "@/components/ui/button";
 import { PriorityBadge, TaskStatusBadge } from "@/components/content/badges";
 import { TaskQuickActions } from "@/components/tasks/task-actions";
+import { LinkEmbed } from "@/components/content/link-embed";
+import { taskPostVideo } from "./post-video";
 import { TaskEditor } from "./editor";
 
 export const metadata: Metadata = { title: "Tarefa" };
@@ -24,14 +26,15 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const { data } = await sb.from("tasks").select(taskSelect).eq("id", id).eq("workspace_id", ctx.workspace.id).maybeSingle();
   if (!data) notFound();
   const t = data as unknown as TaskRow;
-  const [{ data: deps }, { data: blocks }, { data: comments }, { data: rev }, members, thumbs] = await Promise.all([
+  const [{ data: deps }, { data: blocks }, { data: comments }, { data: rev }, members, video] = await Promise.all([
     sb.from("task_dependencies").select("depends_on_task_id, tasks!task_dependencies_workspace_id_depends_on_task_id_fkey(id, title, status, assignee_id)").eq("task_id", id),
     sb.from("task_dependencies").select("task_id, tasks!task_dependencies_workspace_id_task_id_fkey(id, title, status, assignee_id)").eq("depends_on_task_id", id),
     sb.from("comments").select("id, body, author_id, created_at").eq("task_id", id).order("created_at"),
     sb.from("revision_requests").select("reason, source, created_at").eq("task_id", id).maybeSingle(),
     memberMap(ctx.workspace.id),
-    postThumbs(t.content_id ? [t.content_id] : []),
+    taskPostVideo(t.content_id, ctx.workspace.id),
   ]);
+  const thumb = !video && t.content_id ? (await postThumbs([t.content_id])).get(t.content_id) : undefined;
   const who = t.assignee_id ? members.get(t.assignee_id) : null;
   const mine = t.assignee_id === ctx.user.id;
   const canManage = ctx.can("tasks.manage");
@@ -69,12 +72,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     ["Responsável", who ? <span key="w" className="inline-flex items-center gap-1.5"><Avatar name={who.full_name} src={who.avatar_url} size={20} />{who.full_name}</span> : <span key="w" className="text-muted">Sem responsável</span>],
     ["Prazo", t.due_at ? formatDateTime(t.due_at) : null],
     ["Prioridade", ["high", "urgent"].includes(t.priority) ? <PriorityBadge key="p" p={t.priority} /> : null],
-    ["Conteúdo", t.content_items ? <Link key="c" className="inline-flex items-center gap-2 underline underline-offset-2" href={`/app/conteudos/${t.content_id}`}><PostThumbnail media={thumbs.get(t.content_id!)} /><span>#{t.content_items.code} {t.content_items.title}</span></Link> : null],
+    ["Conteúdo", t.content_items ? <Link key="c" className="inline-flex items-center gap-2 underline underline-offset-2" href={`/app/conteudos/${t.content_id}`}>{thumb && <PostThumbnail media={thumb} />}<span>#{t.content_items.code} {t.content_items.title}</span></Link> : null],
   ];
   const sequence = [...depList.map((d) => ({ ...d, rel: "antes" as const })), ...blockList.map((d) => ({ ...d, rel: "depois" as const }))];
 
   return (
-    <div className="max-w-4xl">
+    <div className={video ? "max-w-6xl" : "max-w-4xl"}>
       <PageHeader
         eyebrow={<span className="flex gap-1.5"><Link href="/app/tarefas" className="hover:text-fg">Tarefas</Link><span>/</span>
           <Link href={`/app/clientes/${t.client_id}`} className="hover:text-fg">{t.clients?.name}</Link></span>}
@@ -94,14 +97,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         {now.cta && (mine || canManage) && <ButtonLink href={now.cta.href} variant="primary" size="sm">{now.cta.label}</ButtonLink>}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-        <div className="space-y-4">
+      <div className={cn("grid gap-4", video ? "lg:grid-cols-[minmax(0,1fr)_minmax(320px,38%)]" : "lg:grid-cols-[1fr_280px]")}>
+        <div className={video ? "space-y-4 lg:col-start-1 lg:row-start-1" : "space-y-4"}>
           <TaskEditor task={{ id: t.id, description: t.description ?? "", checklist: t.checklist ?? [], assignee: t.assignee_id, due: t.due_at, priority: t.priority, contentId: t.content_id }}
             canEditMeta={canManage} canEditBody={mine || canManage}
             members={[...members.values()].filter((m) => m.status === "active").map((m) => ({ id: m.user_id, name: m.full_name }))}
             comments={(comments ?? []).map((c) => ({ id: c.id as string, body: c.body as string, at: c.created_at as string, author: members.get(c.author_id as string)?.full_name ?? "—" }))} />
         </div>
-        <aside className="space-y-4">
+        <aside className={cn("space-y-4", video && "row-start-1 lg:col-start-2")}>
+          {video && (
+            <section aria-label="Vídeo do post" className="rounded-lg border border-border bg-surface p-3">
+              <h2 className="mb-2 text-sm font-semibold">Vídeo do post</h2>
+              {video.direct
+                ? <video src={video.url} controls playsInline preload="metadata" aria-label={t.content_items?.title ?? "Vídeo do post"} className="max-h-[65dvh] w-full rounded-md bg-black object-contain" />
+                : <LinkEmbed url={video.url} inlineDriveFallback />}
+            </section>
+          )}
           <section aria-label="Resumo" className="rounded-lg border border-border bg-surface p-4">
             <dl className="space-y-2.5 text-[13px]">
               {facts.filter(([, v]) => v !== null).map(([k, v]) => (
