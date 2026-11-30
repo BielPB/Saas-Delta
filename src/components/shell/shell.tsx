@@ -110,7 +110,7 @@ export function Shell({ sections, clientsNav, canManageClients, children, unread
         />
         <main key={workspace.id} id="conteudo" aria-busy={navigating} className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
           <div className="mx-auto w-full has-[>.max-w-3xl]:max-w-3xl has-[>.max-w-4xl]:max-w-4xl has-[>.max-w-5xl]:max-w-5xl has-[>.max-w-6xl]:max-w-6xl">
-          {parent && (
+          {parent && pathname !== "/app/lixeira" && (
             <button type="button" onClick={goBack}
               className="df-press -ml-1 mb-3 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg">
               <ArrowLeft className="size-4" aria-hidden /> Voltar

@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -86,7 +87,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
                 inApproval > 0 ? "bg-accent text-accent-fg" : "bg-surface-3 text-muted")}>{inApproval}</span>
             </Link>
           </nav>
-          {ctx.can("contents.delete") && <ButtonLink size="sm" href={f.cliente ? `/app/lixeira?cliente=${f.cliente}` : "/app/lixeira"}>Lixeira</ButtonLink>}
+          {ctx.can("contents.delete") && <ButtonLink size="icon-sm" aria-label="Abrir lixeira" title="Abrir lixeira" href={f.cliente ? `/app/lixeira?cliente=${f.cliente}` : "/app/lixeira"}><Trash2 aria-hidden /></ButtonLink>}
           {ctx.can("contents.manage") && <NewPostButton options={createOptions} />}
         </div>
       </div>

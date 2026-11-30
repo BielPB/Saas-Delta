@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Stamp } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Stamp, Trash2 } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { contentSelect, listFormats, listMembers, memberMap, postBlockers, postThumbs, signPaths, taskSelect, assetSelect, type AssetRow, type ContentRow, type TaskRow } from "@/lib/data";
@@ -124,7 +124,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             <span className="min-w-32 text-center text-[13px] font-semibold">{monthLabel(ym)}</span>
             <Link href={tabHref(tab, { mes: shiftMonth(ym, 1) })} aria-label="Próximo mês" className="flex size-8 items-center justify-center rounded-full text-muted hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link>
           </nav>
-          {ctx.can("contents.delete") && <ButtonLink size="sm" href={`/app/lixeira?cliente=${id}`}>Lixeira</ButtonLink>}
+          {ctx.can("contents.delete") && <ButtonLink size="icon-sm" aria-label="Abrir lixeira" title="Abrir lixeira" href={`/app/lixeira?cliente=${id}`}><Trash2 aria-hidden /></ButtonLink>}
           {Boolean(batches?.data?.length) && <UndoCopies clientId={id} batches={batches!.data!.map(b => ({id:b.id,source:b.source_month,target:b.target_month,created:b.created_at,count:b.copy_ids.length}))} />}
           {(isGrid || tab === "aprovacoes") && <DownloadMonth clientId={id} ym={ym} fileName={`${String(client.name).toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "cliente"}-${ym}.zip`} />}
           {isGrid && ctx.can("contents.manage") && <MonthOperation key={id+ym+tab} clientId={id} ym={ym} tab={tab} />}
