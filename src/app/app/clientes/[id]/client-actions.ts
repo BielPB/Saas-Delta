@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { fail, type ActionResult } from "@/lib/errors";
+import { fail, friendlyError, type ActionResult } from "@/lib/errors";
 import { isUuid } from "@/lib/utils";
 import { onboardingOf, profileFields, type OnboardingItem } from "@/lib/client-sheet";
 
@@ -49,11 +49,53 @@ export async function monthChoices(clientId: string, ym: string): Promise<Action
   }
 }
 
+// Older installations already have the calendar's move_publication RPC. Use it only
+// when PostgREST explicitly reports that the monthly operation is unavailable.
+async function moveWithCalendar(sb: Awaited<ReturnType<typeof createClient>>, workspaceId: string,
+  clientId: string, ids: string[], source: string, target: string, canSchedule: boolean): Promise<ActionResult<number>> {
+  const moves: Array<{ id: string; at: string; title: string }> = [];
+  const lastDay = new Date(target + "-01T00:00:00Z");
+  lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const chunk = ids.slice(offset, offset + 100);
+    const { data, error } = await sb.from("content_items")
+      .select("id,title,planned_publish_at,created_at,publication_status")
+      .eq("workspace_id", workspaceId).eq("client_id", clientId).is("archived_at", null).in("id", chunk);
+    if (error) return fail(error);
+    if (data.length !== chunk.length) return fail("A seleção mudou. Atualize a grade e selecione os posts novamente.");
+    for (const post of data) {
+      const at = new Date(post.planned_publish_at ?? post.created_at);
+      if (at.toISOString().slice(0, 7) !== source) return fail("Um dos posts já mudou de mês. Atualize a grade.");
+      if (["published", "cancelled"].includes(post.publication_status)) return fail(`“${post.title}” já foi publicado ou cancelado. Remova-o da seleção.`);
+      if (post.publication_status === "scheduled" && !canSchedule) return fail("Você precisa de permissão para reagendar os posts agendados desta seleção.");
+      at.setUTCFullYear(lastDay.getUTCFullYear(), lastDay.getUTCMonth(), Math.min(lastDay.getUTCDate(), at.getUTCDate()));
+      moves.push({ id: post.id, at: at.toISOString(), title: post.title });
+    }
+  }
+  let moved = 0;
+  for (const post of moves) {
+    const { error } = await sb.rpc("move_publication", { p_content: post.id, p_at: post.at });
+    if (error) {
+      revalidatePath("/app", "layout");
+      return fail(`${moved} de ${ids.length} movidos. Falha em “${post.title}”. ${friendlyError(error)}`);
+    }
+    moved++;
+  }
+  return { ok: true, data: moved };
+}
+
 export async function changePostsMonth(clientId:string, ids:string[], source:string, target:string, batch:string|null): Promise<ActionResult<number>> {
   const ctx = await getContext();
-  if (!validMonth(source) || !validMonth(target) || source === target || !ids.length || !ids.every(isUuid)) return fail("Confira o mês e a seleção.");
+  if (!ctx.can("contents.manage")) return fail("Você não tem permissão para alterar o mês dos posts.");
+  if (!isUuid(clientId) || !validMonth(source) || !validMonth(target) || source === target || !ids.length || !ids.every(isUuid)) return fail("Confira o mês e a seleção.");
   const sb = await createClient();
   const {data,error} = await sb.rpc("change_posts_month",{p_ws:ctx.workspace.id,p_client:clientId,p_ids:ids,p_source:source+"-01",p_target:target+"-01",p_batch:batch});
+  if (error?.code === "PGRST202" || (error?.code === "42703" && error.message.includes("deleted_at"))) {
+    if (batch !== null) return fail("A duplicação depende da atualização do planejamento mensal no Supabase.");
+    const result = await moveWithCalendar(sb, ctx.workspace.id, clientId, ids, source, target, ctx.can("publications.manage"));
+    if (result.ok) revalidatePath("/app", "layout");
+    return result;
+  }
   if (error) return fail(error);
   revalidatePath("/app","layout");
   return {ok:true,data};

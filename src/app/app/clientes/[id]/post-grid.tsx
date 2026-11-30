@@ -75,12 +75,14 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
     setSelection([]);
   }
 
+  const selectedIds = shown.filter(post => selection?.includes(post.id)).map(post => post.id);
+
   function moveSelected() {
-    if (!selection?.length || !destination || destination === source) return;
+    if (!selectedIds.length || !destination || destination === source) return;
     startMove(async () => {
-      const result = await changePostsMonth(clientId, selection, source, destination, null);
+      const result = await changePostsMonth(clientId, selectedIds, source, destination, null);
       if (!result.ok) { toast.error(result.error); return; }
-      toast.success(selection.length === 1 ? "Post movido." : `${selection.length} posts movidos.`);
+      toast.success(result.data === 1 ? "Post movido." : `${result.data} posts movidos.`);
       setSelection(null);
       router.push(`/app/clientes/${clientId}?aba=${label.toLowerCase()}&mes=${destination}`, { scroll: false });
     });
@@ -123,8 +125,8 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
           </label>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" onClick={() => setSelection(null)}>Cancelar</Button>
-            <Button size="sm" variant="primary" disabled={!selection.length || !destination || destination === source}
-              onClick={moveSelected}>{moving ? "Movendo…" : `Mover (${selection.length})`}</Button>
+            <Button size="sm" variant="primary" disabled={!selectedIds.length || !destination || destination === source}
+              onClick={moveSelected}>{moving ? "Movendo…" : `Mover (${selectedIds.length})`}</Button>
           </div>
         </fieldset>
       )}
