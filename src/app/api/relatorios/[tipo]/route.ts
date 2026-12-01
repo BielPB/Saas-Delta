@@ -39,7 +39,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return new NextResponse(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="delta-flow-${tipo}-${de}-a-${ate}.csv"`,
+      "content-disposition": `attachment; filename="ninne-crm-${tipo}-${de}-a-${ate}.csv"`,
       "cache-control": "private, no-store",
     },
   });

@@ -53,7 +53,7 @@ export function PublicationDialog({ mode, content, onClose, defaults }: {
           {mode === "schedule" ? "Registrar agendamento" : "Confirmar publicação"}</Button></>}>
       <div className="space-y-4">
         {mode === "schedule" && (
-          <p className="text-sm text-muted">Use depois de programar o post na plataforma (Meta Business Suite, mLabs…). O Delta Flow não publica automaticamente nesta versão.</p>
+          <p className="text-sm text-muted">Use depois de programar o post na plataforma (Meta Business Suite, mLabs…). O Ninne CRM não publica automaticamente nesta versão.</p>
         )}
         <label className="block text-[13px] font-medium">{mode === "schedule" ? "Data e hora agendadas" : "Data e hora efetivas"}
           <Input type="datetime-local" className="mt-1.5" value={at} onChange={(e) => setAt(e.target.value)} />

@@ -7,7 +7,7 @@ export function SetupRequired() {
       <Logo />
       <h1 className="mt-8 text-xl font-semibold">Configuração pendente</h1>
       <p className="mt-2 text-sm text-muted">
-        O Delta Flow não usa dados simulados. Para iniciar, configure o projeto Supabase e as variáveis de ambiente.
+        O Ninne CRM não usa dados simulados. Para iniciar, configure o projeto Supabase e as variáveis de ambiente.
       </p>
       <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm text-muted">
         <li>Copie <code className="font-mono text-fg">.env.example</code> para <code className="font-mono text-fg">.env.local</code>.</li>

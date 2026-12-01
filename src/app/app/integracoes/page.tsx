@@ -22,7 +22,7 @@ const errors: Record<string, string> = {
   configuracao: "Google Drive não configurado no servidor (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DRIVE_TOKEN_ENCRYPTION_KEY, SUPABASE_SERVICE_ROLE_KEY).",
   estado: "A sessão de autorização expirou ou não confere. Tente conectar de novo.",
   negado: "A autorização foi cancelada no Google.",
-  offline: "O Google não enviou acesso offline. Remova o Delta Flow em myaccount.google.com/permissions e conecte novamente.",
+  offline: "O Google não enviou acesso offline. Remova o Ninne CRM em myaccount.google.com/permissions e conecte novamente.",
   escopo: "A permissão de leitura do Drive não foi concedida.",
   google: "Falha ao falar com o Google. Tente novamente.",
   salvar: "Não foi possível salvar a conexão.",

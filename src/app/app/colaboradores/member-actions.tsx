@@ -27,7 +27,7 @@ function RolePicker({ roles, value, onChange, canGrantOwner }: { roles: Role[]; 
 /** The one-time invite link, ready to go out by WhatsApp. */
 function InviteLinkDialog({ link, workspaceName, onClose }: { link: string | null; workspaceName: string; onClose: () => void }) {
   const toast = useToast();
-  const message = link ? `Oi! Você foi convidado para o Delta Flow (${workspaceName}).\n\nAbra este link, clique em “Aceitar convite e entrar” e crie sua senha:\n${link}\n\nO link vale por 1 hora e só pode ser usado uma vez.` : "";
+  const message = link ? `Oi! Você foi convidado para o Ninne CRM (${workspaceName}).\n\nAbra este link, clique em “Aceitar convite e entrar” e crie sua senha:\n${link}\n\nO link vale por 1 hora e só pode ser usado uma vez.` : "";
   return (
     <Dialog open={link !== null} onClose={onClose} size="sm" title="Envie o convite pelo WhatsApp"
       description="O link vale por 1 hora e só funciona uma vez. Gerar outro anula este.">
@@ -98,7 +98,7 @@ export function MemberRowActions({ member, roles, canGrantOwner, workspaceName }
   });
   const loginUrl = typeof window === "undefined" ? "" : `${window.location.origin}/entrar`;
   const message = access && access !== "confirm"
-    ? `Oi! Seu acesso ao Delta Flow (${workspaceName}) está pronto.\n\nEntre em: ${loginUrl}\nE-mail: ${access.email}\nSenha provisória: ${access.password}\n\nDepois de entrar, troque a senha em Minha conta.`
+    ? `Oi! Seu acesso ao Ninne CRM (${workspaceName}) está pronto.\n\nEntre em: ${loginUrl}\nE-mail: ${access.email}\nSenha provisória: ${access.password}\n\nDepois de entrar, troque a senha em Minha conta.`
     : "";
   return (
     <>

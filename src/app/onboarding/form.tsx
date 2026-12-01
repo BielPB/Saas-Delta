@@ -16,14 +16,13 @@ export function CreateWorkspaceForm() {
       <FormError message={state && !state.ok ? state.error : null} />
       <Field label="Nome da agência" error={fe?.name} required>
         {(p) => (
-          <Input {...p} name="name" value={name} autoFocus placeholder="Agência Delta"
+          <Input {...p} name="name" value={name} autoFocus placeholder="Nome da sua agência"
             onChange={(e) => { setName(e.target.value); if (!touched) setSlug(slugify(e.target.value)); }} />
         )}
       </Field>
-      <Field label="Endereço do workspace" hint="Letras minúsculas, números e hífen." error={fe?.slug} required>
+      <Field label="Identificador do workspace" hint="Letras minúsculas, números e hífen." error={fe?.slug} required>
         {(p) => (
           <div className="flex items-center rounded-md border border-border bg-surface-2 pl-3 text-sm text-muted focus-within:border-fg">
-            <span aria-hidden>deltaflow.com.br/</span>
             <Input {...p} name="slug" value={slug} className="border-0 bg-transparent pl-0.5"
               onChange={(e) => { setTouched(true); setSlug(slugify(e.target.value)); }} />
           </div>

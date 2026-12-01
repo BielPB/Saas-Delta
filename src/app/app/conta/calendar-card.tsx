@@ -33,7 +33,7 @@ export function CalendarCard({ conn, configured, notice, redirectUri }: { conn: 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="max-w-md">
             <p className="text-[13px]">Veja sua agenda em <strong className="font-medium">Minhas demandas</strong> e receba no Google Agenda os prazos das suas tarefas e as datas de publicação dos seus posts.</p>
-            <p className="mt-1 text-xs text-muted">O Delta Flow só mexe nos eventos que ele mesmo cria. Você pode desconectar quando quiser.</p>
+            <p className="mt-1 text-xs text-muted">O Ninne CRM só mexe nos eventos que ele mesmo cria. Você pode desconectar quando quiser.</p>
           </div>
           {configured
             ? <a href="/api/calendar/connect" className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-3 text-[13px] font-semibold text-accent-fg"><CalendarDays className="size-4" aria-hidden /> Conectar Google Agenda</a>
@@ -80,12 +80,12 @@ export function CalendarCard({ conn, configured, notice, redirectUri }: { conn: 
         </details>
       )}
       <Dialog open={leaving} onClose={() => setLeaving(false)} size="sm" title="Desconectar o Google Agenda?"
-        description="O Delta Flow perde o acesso à sua agenda. Seus outros compromissos não são tocados."
+        description="O Ninne CRM perde o acesso à sua agenda. Seus outros compromissos não são tocados."
         footer={<>
           <Button onClick={() => { setLeaving(false); run(() => disconnectCalendar(false)); }}>Manter os eventos</Button>
-          <Button variant="danger" onClick={() => { setLeaving(false); run(() => disconnectCalendar(true)); }}>Remover eventos do Delta Flow</Button>
+          <Button variant="danger" onClick={() => { setLeaving(false); run(() => disconnectCalendar(true)); }}>Remover eventos do Ninne CRM</Button>
         </>}>
-        <p className="text-sm text-muted">Escolha se os eventos que o Delta Flow criou (tarefas e publicações) ficam na sua agenda ou são apagados.</p>
+        <p className="text-sm text-muted">Escolha se os eventos que o Ninne CRM criou (tarefas e publicações) ficam na sua agenda ou são apagados.</p>
       </Dialog>
     </div>
   );

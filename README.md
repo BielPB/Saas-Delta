@@ -1,4 +1,4 @@
-# Delta Flow
+# Ninne CRM
 
 Plataforma de operações de marketing para agências: produção de conteúdo com pipeline e dependências reais, aprovação do cliente por link seguro (sem cadastro), versionamento, calendário editorial e indicadores. **Da criação à publicação, tudo em um único fluxo.**
 

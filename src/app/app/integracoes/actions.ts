@@ -23,7 +23,7 @@ const driveMessage = (e: unknown) => {
   if (m === "drive_rate_limited") return "O Google Drive limitou as requisições. Tente novamente em alguns minutos.";
   if (/drive_api_404/.test(m)) return "Pasta não encontrada ou sem permissão nesta conta Google.";
   if (/permission_denied/.test(m)) return "Você não tem permissão para gerenciar integrações.";
-  return "Não foi possível falar com o Google Drive agora. Seus dados no Delta Flow não foram afetados.";
+  return "Não foi possível falar com o Google Drive agora. Seus dados no Ninne CRM não foram afetados.";
 };
 
 export async function browseFolder(connectionId: string, folderId: string): Promise<ActionResult<Array<{ id: string; name: string }>>> {
@@ -62,7 +62,7 @@ export async function removeMapping(id: string): Promise<ActionResult> {
   const { error } = await sb.from("drive_folder_mappings").delete().eq("id", id).eq("workspace_id", ctx.workspace.id);
   if (error) return fail(error);
   revalidatePath("/app/integracoes");
-  return { ok: true, message: "Vínculo removido. Arquivos já importados continuam no Delta Flow." };
+  return { ok: true, message: "Vínculo removido. Arquivos já importados continuam no Ninne CRM." };
 }
 
 /**

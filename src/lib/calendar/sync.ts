@@ -33,7 +33,7 @@ export async function syncCalendar(connectionId: string, origin: string) {
     for (const t of (tasks ?? []) as unknown as Array<{ id: string; title: string; due_at: string; clients: { name: string } | null }>) {
       wanted.set(`task:${t.id}`, {
         summary: `Tarefa: ${t.title}${t.clients?.name ? ` · ${t.clients.name}` : ""}`,
-        description: `Prazo da tarefa no Delta Flow.\n${origin}/app/tarefas/${t.id}`,
+        description: `Prazo da tarefa no Ninne CRM.\n${origin}/app/tarefas/${t.id}`,
         start: { dateTime: plus(t.due_at, -30) }, end: { dateTime: t.due_at },
       });
     }
@@ -50,7 +50,7 @@ export async function syncCalendar(connectionId: string, origin: string) {
       if (!at || at < from || at > to) continue;
       wanted.set(`post:${p.id}`, {
         summary: `${p.publication_status === "scheduled" ? "Publicação agendada" : "Publicação"}: ${p.clients?.name ?? ""} · ${p.title}`,
-        description: `Data de publicação no Delta Flow.\n${origin}/app/conteudos/${p.id}`,
+        description: `Data de publicação no Ninne CRM.\n${origin}/app/conteudos/${p.id}`,
         start: { dateTime: at }, end: { dateTime: plus(at, 30) },
       });
     }
@@ -81,7 +81,7 @@ export async function syncCalendar(connectionId: string, origin: string) {
   return { created, updated, deleted };
 }
 
-/** Deletes every event Delta Flow created for this connection (used when disconnecting). */
+/** Deletes every event Ninne CRM created for this connection (used when disconnecting). */
 export async function removeCreatedEvents(connectionId: string) {
   const admin = createAdminClient();
   const token = await calendarToken(connectionId).catch(() => null);

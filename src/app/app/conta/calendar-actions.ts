@@ -48,5 +48,5 @@ export async function disconnectCalendar(removeEvents: boolean): Promise<ActionR
   if (token) await revokeToken(token);
   await createAdminClient().from("calendar_connections").delete().eq("id", id);
   revalidatePath("/app", "layout");
-  return { ok: true, message: removeEvents ? "Agenda desconectada e eventos do Delta Flow removidos." : "Agenda desconectada." };
+  return { ok: true, message: removeEvents ? "Agenda desconectada e eventos do Ninne CRM removidos." : "Agenda desconectada." };
 }

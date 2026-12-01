@@ -31,7 +31,7 @@ export async function linkAsset(assetId: string, deliverableId: string, contentI
 export async function archiveAsset(assetId: string): Promise<ActionResult> {
   const ctx = await getContext();
   const sb = await createClient();
-  // Only the Delta Flow reference is archived; the original file is never touched.
+  // Only the Ninne CRM reference is archived; the original file is never touched.
   const { error } = await sb.from("file_assets").update({ archived_at: new Date().toISOString() }).eq("id", assetId).eq("workspace_id", ctx.workspace.id);
   if (error) return fail(error);
   revalidatePath("/app/arquivos");
@@ -43,7 +43,7 @@ export async function archiveAsset(assetId: string): Promise<ActionResult> {
  * - Files not used by any deliverable version: removed from storage and from the library for good.
  * - Files used by a version: cannot be erased (the version history and the client's approval point to
  *   them; the FK is ON DELETE RESTRICT), so they are only hidden from the library.
- * Google Drive originals are never touched: only the Delta Flow reference is removed.
+ * Google Drive originals are never touched: only the Ninne CRM reference is removed.
  */
 export async function deleteAssets(ids: string[]): Promise<ActionResult<{ deleted: number; hidden: number }>> {
   const ctx = await getContext();

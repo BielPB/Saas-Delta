@@ -30,7 +30,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="max-w-6xl">
-      <PageHeader title="Configurações" description={`${w?.name} · deltaflow.com.br/${w?.slug} · plano ${w?.plan}`} />
+      <PageHeader title="Configurações" description={`${w?.name} · ${w?.slug} · plano ${w?.plan}`} />
       <LinkTabs active={tab} base="/app/configuracoes" tabs={[
         { key: "agencia", label: "Agência e identidade" }, { key: "perfil", label: "Meu perfil" }, { key: "aprovacao", label: "Aprovações e notificações" },
         { key: "funcoes", label: "Funções e permissões" }, { key: "templates", label: "Templates de produção" }, { key: "formatos", label: "Formatos" },
@@ -46,7 +46,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {tab === "armazenamento" && (
         <Panel title="Estratégia de armazenamento">
           <ul className="list-disc space-y-1.5 pl-5 text-[13px] text-muted">
-            <li>Material bruto permanece no Google Drive da agência; o Delta Flow guarda só a referência (ID oficial do arquivo).</li>
+            <li>Material bruto permanece no Google Drive da agência; o Ninne CRM guarda só a referência (ID oficial do arquivo).</li>
             <li>Vídeos finais, capas e artes enviados pela plataforma ficam no bucket privado <code className="font-mono text-fg">workspace-files</code>, acessíveis apenas por URLs assinadas de curta duração.</li>
             <li>Previews compatíveis com navegador são gerados pelo worker para o portal do cliente.</li>
             <li>Legendas e roteiros são texto no banco, versionados.</li>

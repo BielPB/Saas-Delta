@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Delta Flow worker — runs outside Vercel (Render background worker, Fly, a VM).
+// Ninne CRM worker — runs outside Vercel (Render background worker, Fly, a VM).
 // Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, EMAIL_FROM,
 //      NEXT_PUBLIC_APP_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DRIVE_TOKEN_ENCRYPTION_KEY
 // Requires ffmpeg/ffprobe on PATH for previews.
@@ -55,17 +55,14 @@ async function sendEmail(job) {
   const { data: u, error } = await sb.auth.admin.getUserById(user_id);
   if (error || !u?.user?.email) throw new Error("recipient not found");
   const url = `${env.NEXT_PUBLIC_APP_URL ?? ""}${link?.startsWith("/app") ? link : "/app"}`;
-  // The logo is only referenced when the app URL is public (an email client cannot load localhost).
-  const logo = /^https:\/\//.test(env.NEXT_PUBLIC_APP_URL ?? "")
-    ? `<div style="background:#171717;padding:16px 24px"><img src="${env.NEXT_PUBLIC_APP_URL}/brand/logo.png" alt="Delta" height="26" style="display:block;height:26px;width:auto"></div>`
-    : `<div style="background:#171717;padding:16px 24px;color:#C6FF34;font-weight:800;font-size:18px;letter-spacing:.5px">delta</div>`;
+  const logo = '<div style="background:#171717;padding:16px 24px;color:#C6FF34;font-weight:800;font-size:18px">Ninne CRM</div>';
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": job.idempotency_key },
     body: JSON.stringify({
-      from: env.EMAIL_FROM ?? "Delta Flow <no-reply@deltaflow.com.br>", to: [u.user.email], subject: title,
-      html: `<div style="background:#f4f4f5;padding:24px 12px;font-family:system-ui,-apple-system,Segoe UI,sans-serif"><div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7">${logo}<div style="padding:24px"><p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#171717">${esc(title)}</p>${body ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#52525b">${esc(body)}</p>` : ""}<a href="${esc(url)}" style="display:inline-block;background:#C6FF34;color:#171717;padding:12px 18px;border-radius:999px;text-decoration:none;font-weight:700;font-size:14px">Abrir no Delta Flow</a></div><p style="margin:0;padding:14px 24px;border-top:1px solid #e4e4e7;font-size:12px;color:#8a8a93">Você recebe este e-mail porque ativou as notificações por e-mail. Ajuste isso em Minha conta.</p></div></div>`,
+      from: env.EMAIL_FROM ?? "Ninne CRM <no-reply@deltaflow.com.br>", to: [u.user.email], subject: title,
+      html: `<div style="background:#f4f4f5;padding:24px 12px;font-family:system-ui,-apple-system,Segoe UI,sans-serif"><div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7">${logo}<div style="padding:24px"><p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#171717">${esc(title)}</p>${body ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#52525b">${esc(body)}</p>` : ""}<a href="${esc(url)}" style="display:inline-block;background:#C6FF34;color:#171717;padding:12px 18px;border-radius:999px;text-decoration:none;font-weight:700;font-size:14px">Abrir no Ninne CRM</a></div><p style="margin:0;padding:14px 24px;border-top:1px solid #e4e4e7;font-size:12px;color:#8a8a93">Você recebe este e-mail porque ativou as notificações por e-mail. Ajuste isso em Minha conta.</p></div></div>`,
       text: `${title}\n\n${body ?? ""}\n\n${url}`,
     }),
   });

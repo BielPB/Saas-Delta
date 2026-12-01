@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Delta Flow",
-    short_name: "Delta Flow",
+    name: "Ninne CRM",
+    short_name: "Ninne CRM",
     description: "Da criação à publicação, tudo em um único fluxo.",
     start_url: "/app",
     scope: "/",

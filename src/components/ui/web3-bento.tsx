@@ -7,6 +7,8 @@ import { DashboardDetails, MetricHeading } from "./dashboard-details";
 import "./web3-bento.css";
 
 interface DashboardProps {
+  companyLogo?: string;
+  companyName: string;
   clientId?: string;
   greeting: string;
   name: string;
@@ -107,7 +109,12 @@ export function Web3Bento(p: DashboardProps) {
   if (other > 0) groups.push({ name: "Outros clientes", n: other });
   return <DashboardDetails key={p.period}>
     <section className="delta-bento-hero">
-      <header><div><h1>{p.greeting}{p.name && <>{p.clientId ? " " : ", "}<em>{p.name}</em></>}</h1><small>Visão geral de {p.month.toLocaleLowerCase("pt-BR")}</small></div>
+      <header><div>
+        {p.companyLogo && (
+          // eslint-disable-next-line @next/next/no-img-element -- private workspace image with a signed URL
+          <img className="mb-3 h-10 max-w-full rounded-md bg-white object-contain px-2 py-1" src={p.companyLogo} alt={p.companyName} />
+        )}
+        <h1>{p.greeting}{p.name && <>{p.clientId ? " " : ", "}<em>{p.name}</em></>}</h1><small>Visão geral de {p.month.toLocaleLowerCase("pt-BR")}</small></div>
         <div className="delta-bento-hero-value"><small>Posts com ao menos uma entrega aprovada</small><strong>{total}</strong></div>
       </header>
       <div className="delta-bento-bars" role="group" aria-label="Aprovações por dia">

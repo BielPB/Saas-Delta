@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Circle } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ClientOverviewPicker } from "@/components/ui/client-overview-picker";
-import { listClientsLite, listMembers } from "@/lib/data";
+import { listClientsLite, listMembers, signPaths } from "@/lib/data";
 import { formatDate, formatDateTime, fromLocalInput, toLocalInput, relative } from "@/lib/format";
 import { Avatar, Panel } from "@/components/ui/primitives";
 import { Web3Bento } from "@/components/ui/web3-bento";
@@ -39,7 +39,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const monthName = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(`${ym}-15T12:00:00`));
   const MonthName = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
-  const clients = await listClientsLite(ws);
+  const logoPath = ctx.workspace.logo_path;
+  const [clients, logoUrls] = await Promise.all([listClientsLite(ws), signPaths([logoPath])]);
+  const companyLogo = logoPath ? logoUrls.get(logoPath) : undefined;
   const selected = clients.find(c => c.id === raw.cliente);
   if (raw.cliente && !selected) notFound();
   const clientId = selected?.id;
@@ -139,7 +141,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <ClientOverviewPicker clients={clients} month={ym} selected={clientId ?? ""} />
       </div>
 
-      <Web3Bento greeting={selected ? "Painel de" : hello} name={selected?.name ?? displayName} clientId={clientId} month={MonthName} period={ym} days={perDay} previous={previous}
+      <Web3Bento companyLogo={companyLogo} companyName={ctx.workspace.name} greeting={selected ? "Painel de" : hello} name={selected?.name ?? displayName} clientId={clientId} month={MonthName} period={ym} days={perDay} previous={previous}
         queues={[
           { label: "Aguardando aprovação", href: `/app/conteudos?aprovacao=awaiting${scope}`, count: counts[0].count },
           { label: "Ajustes solicitados", href: `/app/conteudos?aprovacao=rejected${scope}`, count: counts[1].count },

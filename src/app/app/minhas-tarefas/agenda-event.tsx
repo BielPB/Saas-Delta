@@ -25,7 +25,7 @@ export function AgendaEvent({ title, day, time, description, location, target }:
           <p className="whitespace-pre-wrap text-sm text-fg">{description?.trim() || "Este compromisso não tem descrição."}</p>
           {location && <p className="mt-3 text-sm text-fg">Local: {location}</p>}
           {target && <div className="mt-4 text-sm font-medium text-accent-ink">
-            {target.internal ? <Link href={target.href}>Ver no Delta Flow</Link>
+            {target.internal ? <Link href={target.href}>Ver no Ninne CRM</Link>
               : <a href={target.href} target="_blank" rel="noreferrer noopener">Abrir no Google Agenda</a>}
           </div>}
         </Dialog>

@@ -31,7 +31,7 @@ export default function ConfirmPage() {
     window.location.replace(params.type === "invite" || params.type === "recovery" ? "/redefinir-senha" : params.type === "email" || params.type === "signup" ? "/onboarding" : "/app");
   };
 
-  const title = params?.type === "invite" ? "Você foi convidado para o Delta Flow"
+  const title = params?.type === "invite" ? "Você foi convidado para o Ninne CRM"
     : params?.type === "recovery" ? "Redefinir sua senha" : "Confirmar acesso";
 
   return (

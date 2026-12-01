@@ -80,7 +80,7 @@ export function FileList({ rows, canManage, canCreateContent }: { rows: FileRow[
           {inUse > 0 && (
             <li><strong>{inUse}</strong> {inUse === 1 ? "está em uso" : "estão em uso"} em versões de conteúdo. {inUse === 1 ? "Ele sai" : "Eles saem"} da aba Arquivos, mas {inUse === 1 ? "continua" : "continuam"} no histórico do conteúdo, porque o cliente pode ter aprovado essa versão.</li>
           )}
-          {fromDrive > 0 && <li className="text-muted">Arquivos do Google Drive continuam no Drive: só a referência no Delta Flow é removida.</li>}
+          {fromDrive > 0 && <li className="text-muted">Arquivos do Google Drive continuam no Drive: só a referência no Ninne CRM é removida.</li>}
         </ul>
       </Dialog>
     </section>

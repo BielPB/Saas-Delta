@@ -9,11 +9,11 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Delta Flow", template: "%s · Delta Flow" },
+  title: { default: "Ninne CRM", template: "%s · Ninne CRM" },
   description: "Da criação à publicação, tudo em um único fluxo.",
-  applicationName: "Delta Flow",
+  applicationName: "Ninne CRM",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Delta Flow", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Ninne CRM", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

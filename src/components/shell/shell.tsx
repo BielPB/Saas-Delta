@@ -105,7 +105,7 @@ export function Shell({ sections, clientsNav, canManageClients, children, unread
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable_both-edges]">
         <Header
-          brand={<Link href="/app" aria-label="Delta — visão geral" className="mr-1 flex shrink-0 items-center"><Logo compact onDark /></Link>}
+          brand={<Link href="/app" aria-label="Ninne CRM — visão geral" className="mr-1 flex shrink-0 items-center"><Logo onDark /></Link>}
           unread={unread} user={user} workspace={workspace} workspaces={workspaces}
         />
         <main key={workspace.id} id="conteudo" aria-busy={navigating} className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">

@@ -39,15 +39,16 @@ export function AgencyForm({ workspaceId, initial, canEdit }: { workspaceId: str
           <button type="button" onClick={() => setV({ ...v, brand_color: "#C6FF34" })} className="shrink-0 text-xs font-medium text-muted hover:text-fg hover:underline">Padrão</button></span>
         <span className="mt-1 block text-xs font-normal text-muted">Pinta botões, destaques e o portal de aprovação. Clique em Salvar para aplicar.</span>
       </label>
-      <div className="text-[13px] font-medium">Logotipo
+      <div className="text-[13px] font-medium">Logo da empresa
         <div className="mt-1.5 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL */}
-          {logo ? <img src={logo} alt="Logotipo atual" className="h-10 w-auto rounded-sm border border-border bg-white p-1" /> : <span className="text-xs text-muted">Sem logotipo</span>}
+          {logo ? <img src={logo} alt="Logo atual da empresa" className="h-10 max-w-full w-auto object-contain rounded-sm border border-border bg-white p-1" /> : <span className="text-xs text-muted">Sem logotipo</span>}
         </div>
         {canEdit && <div className="mt-2"><Uploader compact workspaceId={workspaceId} clientId={null} category="brand" accept="image" onUploaded={async (ids) => {
-          const path = await assetPath(ids[0]);
+          const path = await assetPath(ids[ids.length - 1]);
           if (path) { setV((x) => ({ ...x, logo_path: path })); setLogo(await signedUrl(path)); }
         }} /></div>}
+        <p className="mt-1 text-xs font-normal text-muted">A logo aparece na visão geral e no portal de aprovação. Clique em Salvar para aplicar.</p>
       </div>
       {canEdit && <div className="sm:col-span-2"><Button variant="primary" disabled={pending} onClick={() => run(() => saveAgency({ ...v, brand_color: v.brand_color.startsWith("#") ? v.brand_color : `#${v.brand_color}` }))}>Salvar</Button></div>}
     </fieldset>

@@ -41,7 +41,7 @@ export function serverEnv() {
     googleClientSecret: clean(process.env.GOOGLE_CLIENT_SECRET),
     driveTokenKey: clean(process.env.DRIVE_TOKEN_ENCRYPTION_KEY),
     resendApiKey: process.env.RESEND_API_KEY ?? "",
-    emailFrom: process.env.EMAIL_FROM ?? "Delta Flow <no-reply@deltaflow.com.br>",
+    emailFrom: process.env.EMAIL_FROM ?? "Ninne CRM <no-reply@deltaflow.com.br>",
     cronSecret: process.env.CRON_SECRET ?? "",
   };
 }

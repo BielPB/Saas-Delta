@@ -77,7 +77,7 @@ export interface EventBody { summary: string; description: string; start: { date
 
 /** Updates the event we created before; recreates it if the person deleted it in Google. */
 export async function upsertEvent(token: string, existingId: string | null, body: EventBody): Promise<string> {
-  const payload = { ...body, source: { title: "Delta Flow", url: body.description.split("\n").pop() }, reminders: { useDefault: true } };
+  const payload = { ...body, source: { title: "Ninne CRM", url: body.description.split("\n").pop() }, reminders: { useDefault: true } };
   if (existingId) {
     const res = await call(token, `${BASE}/${encodeURIComponent(existingId)}`, { method: "PATCH", body: JSON.stringify(payload) });
     if (res.ok) return ((await res.json()) as { id: string }).id;
