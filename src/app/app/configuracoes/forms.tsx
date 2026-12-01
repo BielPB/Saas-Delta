@@ -9,7 +9,7 @@ import { Badge, Panel } from "@/components/ui/primitives";
 import { Uploader } from "@/components/files/uploader";
 import { deliverableKind, type DeliverableKind, type TaskKind } from "@/lib/domain";
 import { assetPath, signedUrl } from "@/app/app/conteudos/actions";
-import { deleteRole, saveAgency, saveFormat, saveRole, saveSettings, saveTemplate, toggleTemplate } from "./actions";
+import { deleteRole, saveAgency, saveSystemLogo, saveFormat, saveRole, saveSettings, saveTemplate, toggleTemplate } from "./actions";
 
 function useRun() {
   const [pending, start] = useTransition();
@@ -222,4 +222,20 @@ export function FormatsManager({ formats, canEdit }: { formats: Array<{ id: stri
       )}
     </Panel>
   );
+}
+
+export function SystemLogoForm() {
+  const { pending, run } = useRun();
+  return <Panel title="Logo do sistema">
+    <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      run(() => saveSystemLogo(data));
+    }}>
+      <label className="grid gap-1 text-sm">Imagem da navbar (PNG, JPG ou WebP, até 1 MB)
+        <input type="file" name="logo" required accept="image/png,image/jpeg,image/webp" />
+      </label>
+      <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar logo do sistema"}</Button>
+    </form>
+  </Panel>;
 }

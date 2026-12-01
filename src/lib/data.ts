@@ -171,8 +171,8 @@ export async function memberMap(ws: string) {
 
 export async function listClientsLite(ws: string) {
   const sb = await createClient();
-  const { data } = await sb.from("clients").select("id, name, status, is_sensitive").eq("workspace_id", ws).neq("status", "archived").order("name");
-  return (data ?? []) as Array<{ id: string; name: string; status: string; is_sensitive: boolean }>;
+  const { data } = await sb.from("clients").select("id, name, status, is_sensitive, logo_path").eq("workspace_id", ws).neq("status", "archived").order("name");
+  return (data ?? []) as Array<{ id: string; name: string; status: string; is_sensitive: boolean; logo_path: string | null }>;
 }
 
 export async function listServicesLite(ws: string, client?: string) {

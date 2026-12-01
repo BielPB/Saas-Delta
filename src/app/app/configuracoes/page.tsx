@@ -7,15 +7,16 @@ import { formatDateTime } from "@/lib/format";
 import { PageHeader, Panel, Table } from "@/components/ui/primitives";
 import { LinkTabs } from "@/components/ui/tabs";
 import { subdivisionText } from "@/lib/labels";
-import { AgencyForm, ApprovalSettingsForm, FormatsManager, RolesManager, TemplatesManager } from "./forms";
+import { AgencyForm, SystemLogoForm, ApprovalSettingsForm, FormatsManager, RolesManager, TemplatesManager } from "./forms";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const ctx = await getContext();
+  const systemBrandAdmin = ctx.user.id === process.env.SYSTEM_BRAND_ADMIN_ID;
   const profilePanel = <Panel title="Meu perfil"><ProfileForm name={ctx.profile.full_name} /></Panel>;
   if (!ctx.can("workspace.manage") && !ctx.can("roles.manage") && !ctx.can("members.manage")) {
-    return <div className="max-w-3xl"><PageHeader title="Configurações" />{profilePanel}</div>;
+    return <div className="max-w-3xl"><PageHeader title="Configurações" />{profilePanel}{systemBrandAdmin && <SystemLogoForm />}</div>;
   }
   const sp = await searchParams;
   const tab = ["perfil", "agencia", "aprovacao", "funcoes", "templates", "formatos", "seguranca", "armazenamento"].includes(sp.aba ?? "") ? sp.aba! : "agencia";
@@ -37,6 +38,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         { key: "seguranca", label: "Segurança e auditoria" }, { key: "armazenamento", label: "Armazenamento" },
       ]} />
       {tab === "perfil" && profilePanel}
+      {tab === "agencia" && systemBrandAdmin && <SystemLogoForm />}
       {tab === "agencia" && <Panel><AgencyForm workspaceId={ws} canEdit={ctx.can("workspace.manage")} initial={{ name: w!.name, brand_color: w!.brand_color, timezone: w!.timezone, logo_path: w!.logo_path, logoUrl: logo }} /></Panel>}
       {tab === "aprovacao" && s && <Panel><ApprovalSettingsForm canEdit={ctx.can("workspace.manage")} initial={s as never} /></Panel>}
       {tab === "funcoes" && <RolesTab ws={ws} canEdit={ctx.can("roles.manage")} mine={ctx.permissions} />}

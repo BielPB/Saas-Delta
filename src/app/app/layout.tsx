@@ -3,6 +3,7 @@ import { googleApiKey, isConfigured } from "@/lib/env";
 import { DriveKeyProvider } from "@/components/content/link-embed";
 import { createClient } from "@/lib/supabase/server";
 import { clientNav } from "@/lib/data";
+import { getSystemLogo } from "@/lib/system-logo";
 import { brandCss } from "@/lib/brand";
 import { SetupRequired } from "@/components/setup-required";
 import { Shell, type NavSection } from "@/components/shell/shell";
@@ -35,9 +36,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await getContext();
   const sb = await createClient();
   // Independent queries: run them together (each round trip to Supabase costs ~140 ms).
-  const [{ count }, clientsNav] = await Promise.all([
+  const [{ count }, clientsNav, systemLogo] = await Promise.all([
     sb.from("notifications").select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspace.id).is("read_at", null),
     clientNav(ctx.workspace.id),
+    getSystemLogo(),
   ]);
 
   const sections: NavSection[] = nav
@@ -54,6 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <style dangerouslySetInnerHTML={{ __html: brandCss(ctx.workspace.brand_color) }} />
     <Shell
       sections={sections}
+      systemLogo={systemLogo}
       clientsNav={clientsNav}
       canManageClients={ctx.can("clients.manage")}
       unread={count ?? 0}

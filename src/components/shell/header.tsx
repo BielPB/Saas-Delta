@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { Bell, Check, ChevronsUpDown, LogOut, Moon, Sun, User } from "lucide-react";
+import { Bell, Check, LogOut, Moon, Sun, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/primitives";
 import { Menu, MenuItem } from "@/components/ui/overlay";
@@ -52,22 +52,6 @@ export function Header({ brand, unread: initialUnread, user, workspace, workspac
     // Installed app on iPhone: the bar sits below the clock/notch (safe-area padding on top).
     <header className="sticky top-0 z-40 flex min-h-[calc(3rem+env(safe-area-inset-top))] items-center gap-1.5 border-b border-white/10 bg-[var(--navigation-bg)] text-white px-2 pt-[env(safe-area-inset-top)] sm:gap-2 sm:px-4">
       {brand}
-      {workspaces.length > 1 ? (
-        <Menu label="Trocar workspace" align="start" trigger={(p) => (
-          <Button variant="ghost" size="sm" {...p} className="min-w-0 max-w-[9.5rem] font-medium text-white hover:bg-white/10 hover:text-white sm:max-w-48">
-            <span className="wrap-anywhere whitespace-normal">{workspace.name}</span><ChevronsUpDown className="text-subtle" />
-          </Button>
-        )}>
-          {(close) => workspaces.map((w) => (
-            <MenuItem key={w.id} onSelect={() => { close(); start(() => switchWorkspace(w.id)); }}>
-              {w.id === workspace.id ? <Check /> : <span className="size-4" />} {w.name}
-            </MenuItem>
-          ))}
-        </Menu>
-      ) : (
-        <span className="min-w-0 max-w-[9.5rem] wrap-anywhere whitespace-normal px-1 text-[13px] font-medium sm:max-w-48">{workspace.name}</span>
-      )}
-
       <div className="flex-1" />
 
       <Link href="/app/notificacoes" aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
@@ -89,6 +73,11 @@ export function Header({ brand, unread: initialUnread, user, workspace, workspac
               <p className="wrap-anywhere whitespace-normal text-sm font-medium">{user.name}</p>
               <p className="wrap-anywhere whitespace-normal text-xs text-muted">{user.email}</p>
             </div>
+            {workspaces.length > 1 && <div className="border-b border-border py-1">
+              {workspaces.map(w => <MenuItem key={w.id} onSelect={() => { close(); start(() => switchWorkspace(w.id)); }}>
+                {w.id === workspace.id ? <Check /> : <span className="size-4" />} {w.name}
+              </MenuItem>)}
+            </div>}
             <div className="pt-1">
               <MenuItem onSelect={() => { close(); router.push("/app/conta"); }}><User /> Minha conta</MenuItem>
               <MenuItem onSelect={() => { close(); start(() => signOut()); }}><LogOut /> Sair</MenuItem>

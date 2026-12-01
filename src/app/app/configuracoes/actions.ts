@@ -1,5 +1,8 @@
 "use server";
-import { revalidatePath } from "next/cache";
+import sharp from "sharp";
+import { systemLogoPath } from "@/lib/system-logo";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { updateTag, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -117,4 +120,24 @@ export async function saveFormat(input: { key: string; name: string; required_ki
   if (error) return fail(error);
   revalidatePath("/app/configuracoes");
   return { ok: true, message: "Formato salvo." };
+}
+
+export async function saveSystemLogo(form: FormData): Promise<ActionResult> {
+  const ctx = await getContext();
+  if (ctx.user.id !== process.env.SYSTEM_BRAND_ADMIN_ID) return fail("Sem permissão para alterar a marca do sistema.");
+  const file = form.get("logo");
+  if (!(file instanceof File) || !file.size || file.size > 1024 * 1024) return fail("Selecione uma imagem de até 1 MB.");
+  try {
+    const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 16000000 });
+    const { format } = await image.metadata();
+    if (!["jpeg", "png", "webp"].includes(format)) return fail("Use PNG, JPG ou WebP.");
+    const bytes = await image.rotate().resize({ width: 480, height: 120, fit: "inside", withoutEnlargement: true }).webp().toBuffer();
+    const { error } = await createAdminClient().storage.from("workspace-files").upload(systemLogoPath, bytes, { contentType: "image/webp", upsert: true });
+    if (error) return fail(error);
+  } catch {
+    return fail("Não foi possível salvar a imagem.");
+  }
+  updateTag("system-navbar-logo");
+  revalidatePath("/app", "layout");
+  return { ok: true, message: "Logo do sistema atualizada." };
 }
