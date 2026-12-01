@@ -20,13 +20,13 @@ export interface ContentRow {
   clients: { name: string } | null;
   client_services: { name: string; color: string } | null;
   content_formats: { name: string; key: string; aspect_ratio: string | null } | null;
-  thumbnail?: { storage_path: string | null; mime_type: string | null } | null;
+  thumbnail?: { thumbnail_path?: string | null; storage_path: string | null; mime_type: string | null } | null;
 }
 
 export const contentSelect =
   "id, code, title, client_id, service_id, format_id, priority, due_at, planned_publish_at, scheduled_at, published_at, published_url, channel, " +
   "production_status, approval_status, publication_status, stage, thumbnail_asset_id, created_at, updated_at, lock_version, work_status, template_id, " +
-  "clients(name), client_services(name, color), content_formats(name, key, aspect_ratio), thumbnail:file_assets!content_items_thumbnail_fk(storage_path, mime_type)";
+  "clients(name), client_services(name, color), content_formats(name, key, aspect_ratio), thumbnail:file_assets!content_items_thumbnail_fk(storage_path, thumbnail_path, mime_type)";
 
 export interface TaskRow {
   id: string; title: string; description: string | null; status: TaskStatus; kind: TaskKind; priority: Priority;
@@ -138,8 +138,9 @@ export async function signPaths(paths: Array<string | null | undefined>, ttl = 9
 }
 
 export async function thumbnails(rows: ContentRow[]) {
-  const map = await signPaths(rows.map((r) => (r.thumbnail?.mime_type?.startsWith("image/") ? r.thumbnail.storage_path : null)));
-  return (r: ContentRow) => (r.thumbnail?.storage_path ? map.get(r.thumbnail.storage_path) ?? null : null);
+  const path = (r: ContentRow) => r.thumbnail?.mime_type?.startsWith("image/") ? r.thumbnail.thumbnail_path ?? r.thumbnail.storage_path : null;
+  const map = await signPaths(rows.flatMap((row) => path(row) ? [path(row), row.thumbnail?.storage_path] : []));
+  return (row: ContentRow) => map.get(path(row) ?? "") ?? map.get(row.thumbnail?.storage_path ?? "") ?? null;
 }
 
 export async function listMembers(ws: string): Promise<MemberRow[]> {
@@ -259,22 +260,27 @@ export async function postThumbs(contentIds: string[]) {
     sb.from("deliverable_versions").select("id, external_url").in("id", versionIds),
   ]);
   const still = new Map<string, string>();
+  const originals = new Map<string, string>();
   const moving = new Map<string, string>();
   for (const a of (assets ?? []) as unknown as Array<{ version_id: string; file_assets: { storage_path: string | null; preview_path: string | null; thumbnail_path: string | null; mime_type: string | null } | null }>) {
     if (still.has(a.version_id) || moving.has(a.version_id) || !a.file_assets) continue;
     const f = a.file_assets;
-    if (f.mime_type?.startsWith("image/")) { const p = f.thumbnail_path ?? f.storage_path; if (p) still.set(a.version_id, p); }
+    if (f.mime_type?.startsWith("image/")) {
+      const image = f.thumbnail_path ?? f.storage_path;
+      if (image) still.set(a.version_id, image);
+      if (f.storage_path) originals.set(a.version_id, f.storage_path);
+    }
     else if (f.thumbnail_path) still.set(a.version_id, f.thumbnail_path);
     else if (f.mime_type?.startsWith("video/") && (f.preview_path ?? f.storage_path)) moving.set(a.version_id, (f.preview_path ?? f.storage_path)!);
   }
   const ext = new Map(((versions ?? []) as Array<{ id: string; external_url: string | null }>).map((v) => [v.id, v.external_url]));
-  const signed = await signPaths([...still.values(), ...moving.values()]);
+  const signed = await signPaths([...still.values(), ...moving.values(), ...originals.values()]);
   for (const [content, b] of best) {
     const p = still.get(b.version);
     const v = moving.get(b.version);
     const link = ext.get(b.version) ?? null;
     out.set(content, {
-      url: p ? signed.get(p) ?? null : !v && link ? linkThumbnail(link) : null,
+      url: p ? signed.get(p) ?? signed.get(originals.get(b.version) ?? "") ?? null : !v && link ? linkThumbnail(link) : null,
       video: v ? signed.get(v) ?? null : null,
       link: !p && !v && Boolean(link),
     });
