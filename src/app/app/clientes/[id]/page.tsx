@@ -300,7 +300,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
             serviceId: c.service_id, briefing: c.briefing ?? "", editorId: c.editor_id, assignees: d.assigneeIds,
           }}
           viewer={d.viewer} managerItems={d.managerItems} missing={d.missing} adjust={d.adjust} tasks={d.tasks} canTask={can.tasks} comments={d.comments} members={activeMembers} services={services}
-          canEdit={d.canEdit} canSubmit={d.canSubmit} />
+          canEdit={d.canEdit} canSubmit={d.canSubmit} released={d.released} />
       );
     }
   }

@@ -59,8 +59,12 @@ export async function loadPostDetail(ws: string, id: string, members: Map<string
   const missing = deliverables.filter((d) => d.required && !d.current_version_id).map((d) => d.title);
   const adjust = (await postBlockers([id])).get(id)?.adjust ?? [];
 
+  const clientDeliverables = deliverables.filter(d => d.client_facing && d.current_version_id);
+  const released = clientDeliverables.length > 0 && clientDeliverables.every(d =>
+    d.deliverable_versions.some(v => v.id === d.current_version_id && v.released_at)
+  );
   return {
-    content, viewer, managerItems, missing, adjust, assigneeIds,
+    content, viewer, managerItems, missing, adjust, assigneeIds, released,
     tasks: taskRows.filter((t) => t.status !== "cancelled").map((t) => ({ id: t.id, title: t.title, status: t.status, due: t.due_at, who: t.assignee_id ? members.get(t.assignee_id)?.full_name ?? "Ex-colaborador" : null, whoAvatar: t.assignee_id ? members.get(t.assignee_id)?.avatar_url ?? null : null })),
     canEdit: can.manage || isPerson, canSubmit: can.submit,
     comments: (comments ?? []).map((cm) => {

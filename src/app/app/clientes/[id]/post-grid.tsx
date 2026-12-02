@@ -158,11 +158,11 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
                       const Icon = previous ? ChevronLeft : ChevronRight;
                       return <button key={step} type="button" aria-label={`${previous ? "Foto anterior" : "Próxima foto"} de ${p.title}`}
                         onClick={() => setSlideByPost(current => ({ ...current, [p.id]: (slide + step + total) % total }))}
-                        className={cn("absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/65 text-white hover:bg-black pointer-coarse:size-11", previous ? "left-1" : "right-1")}>
-                        <Icon size={18} aria-hidden />
+                        className={cn("absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center text-white focus-visible:outline-2 pointer-coarse:size-11", previous ? "left-1" : "right-1")}>
+                        <Icon size={18} className="drop-shadow-[0_1px_2px_#000]" aria-hidden />
                       </button>;
                     })}
-                    <span aria-live="polite" className="absolute bottom-2 left-2 rounded-md bg-black/65 px-2 text-xs text-white">{slide + 1} / {total}</span>
+                    <span aria-live="polite" className="sr-only">Foto {slide + 1} de {total}</span>
                   </>}
                   {p.comments > 0 && (
                     <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">

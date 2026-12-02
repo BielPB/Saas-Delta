@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Send, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Loader2, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
@@ -22,14 +22,14 @@ export interface DrawerPost {
   format: string; aspect: string; planned: string; serviceId: string | null; briefing: string; editorId: string | null; assignees: string[];
 }
 
-export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks, canTask, comments, members, services, canEdit, canDelete, canSubmit, workspaceId, closeHref, prevHref, nextHref }: {
+export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks, canTask, comments, members, services, canEdit, canDelete, canSubmit, released, workspaceId, closeHref, prevHref, nextHref }: {
   post: DrawerPost; viewer: ViewerDeliverable[];
   managerItems: DeliverableItem[];
   missing: string[]; adjust: string[];
   tasks: Array<{ id: string; title: string; status: string; due: string | null; who: string | null; whoAvatar: string | null }>; canTask: boolean;
   comments: Array<{ id: string; body: string; at: string; author: string; avatar: string | null }>;
   members: Array<{ id: string; name: string; avatar: string | null }>; services: Array<{ id: string; name: string }>;
-  canDelete: boolean; canEdit: boolean; canSubmit: boolean; workspaceId: string; closeHref: string; prevHref: string | null; nextHref: string | null;
+  canDelete: boolean; canEdit: boolean; canSubmit: boolean; released: boolean; workspaceId: string; closeHref: string; prevHref: string | null; nextHref: string | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -67,6 +67,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
   });
   const save = (patch: Parameters<typeof updateContent>[2]) => run(() => updateContent(post.id, post.lock, patch));
   const manual = isWorkStatus(post.status);
+  const alreadyReleased = released && !missing.length && !adjust.length;
   const meta = postStatusMeta[post.status];
   const people = new Map(members.map((m) => [m.id, m]));
 
@@ -152,15 +153,16 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
               <p className="mt-1 text-xs text-muted">{meta.hint}</p>
             </Field>
 
-            {canSubmit && (manual || post.status === "adjust") && (
+            {canSubmit && (manual || post.status === "adjust" || post.status === "client") && (
               <div className="rounded-lg border border-border bg-surface p-3">
-                <p className="text-[13px] font-medium">{post.status === "adjust" ? "Ajuste pronto?" : "Pronto para o cliente?"}</p>
+                <p className="text-[13px] font-medium">{alreadyReleased ? "Aprovação do cliente" : post.status === "adjust" ? "Ajuste pronto?" : "Pronto para o cliente?"}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {adjust.length ? `Envie a nova versão de ${adjust.join(" e ")} (o cliente pediu ajuste). Use “Enviar ou substituir arquivos”.`
+                  {alreadyReleased ? "A versão atual foi liberada para o link de aprovação do cliente." : adjust.length ? `Envie a nova versão de ${adjust.join(" e ")} (o cliente pediu ajuste). Use “Enviar ou substituir arquivos”.`
                     : missing.length ? `Falta enviar: ${missing.join(", ")}.` : "Libera a versão atual para o link de aprovação do cliente."}
                 </p>
-                <Button size="sm" variant="primary" className="mt-2 w-full" disabled={pending || missing.length > 0 || adjust.length > 0} onClick={() => run(() => submitPost(post.id, post.clientId))}>
-                  {pending ? <Loader2 className="animate-spin" /> : <Send />} Liberar para aprovação
+                <Button size="sm" variant={alreadyReleased ? "subtle" : "primary"} className={cn("mt-2 w-full", alreadyReleased && "bg-surface-3 text-muted disabled:opacity-100")} disabled={alreadyReleased || pending || missing.length > 0 || adjust.length > 0} onClick={() => run(() => submitPost(post.id, post.clientId))}>
+                  {alreadyReleased ? <Check /> : pending ? <Loader2 className="animate-spin" /> : <Send />}
+                  {alreadyReleased ? "Já liberado para aprovação" : "Liberar para aprovação"}
                 </Button>
               </div>
             )}
