@@ -26,7 +26,7 @@ export default async function ApprovalsPage() {
   const ids = [...new Set([...previews.values()].flat().map(item => item.content_id as string))];
   // Keep PostgREST filter URLs bounded when many batches are visible.
   const groups = Array.from({ length: Math.ceil(ids.length / 40) }, (_, i) => ids.slice(i * 40, (i + 1) * 40));
-  const thumbs = new Map((await Promise.all(groups.map(postThumbs))).flatMap(group => [...group]));
+  const thumbs = new Map((await Promise.all(groups.map(ids => postThumbs(ids)))).flatMap(group => [...group]));
   return (
     <>
       <PageHeader title="Aprovações" description={`${pending ?? 0} conteúdo(s) aguardando avaliação do cliente.`}

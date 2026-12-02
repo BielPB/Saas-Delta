@@ -4,7 +4,7 @@ import { VideoThumbnail } from "@/components/content/video-thumbnail";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { CalendarDays, ImageIcon, Link2, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, Link2, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
@@ -22,7 +22,7 @@ const VIDEO_FORMATS = new Set(["reels", "stories", "institutional", "ad", "paid_
 
 export interface GridPost {
   id: string; number: number; title: string; format: string; formatKey: string; status: PostStatusKey;
-  inApproval: boolean; thumb: string | null; link: boolean; video?: string | null; people: Array<{ name: string; avatar: string | null }>; comments: number; date: string | null;
+  slides: string[]; inApproval: boolean; thumb: string | null; link: boolean; video?: string | null; people: Array<{ name: string; avatar: string | null }>; comments: number; date: string | null;
 }
 
 const toneCls: Record<string, string> = {
@@ -57,6 +57,7 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
       router.refresh();
     });
   }
+  const [slideByPost, setSlideByPost] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState<string>("all");
   const [creating, setCreating] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -144,10 +145,25 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
         <ul key={filter} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {shown.map((p) => {
             const cardClass = "group block overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-border-strong";
+            const total = p.slides.length;
+            const slide = selection === null ? Math.min(slideByPost[p.id] ?? 0, Math.max(0, total - 1)) : 0;
+            const thumb = p.slides[slide] ?? p.thumb;
             const card = <>
                 <div className="relative aspect-[4/5] bg-surface-2">
-                  <MediaPreview showPlay={selection === null} thumb={p.thumb} video={p.video ?? null} link={p.link} isVideo={!["static_post", "carousel"].includes(p.formatKey)} />
+                  <MediaPreview key={thumb} showPlay={selection === null} thumb={thumb} video={p.video ?? null} link={p.link} isVideo={!["static_post", "carousel"].includes(p.formatKey)} />
                   <span className="tabular absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-bold text-white">{String(p.number).padStart(2, "0")}</span>
+                  {selection === null && total > 1 && <>
+                    {[-1, 1].map(step => {
+                      const previous = step < 0;
+                      const Icon = previous ? ChevronLeft : ChevronRight;
+                      return <button key={step} type="button" aria-label={`${previous ? "Foto anterior" : "Próxima foto"} de ${p.title}`}
+                        onClick={() => setSlideByPost(current => ({ ...current, [p.id]: (slide + step + total) % total }))}
+                        className={cn("absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/65 text-white hover:bg-black pointer-coarse:size-11", previous ? "left-1" : "right-1")}>
+                        <Icon size={18} aria-hidden />
+                      </button>;
+                    })}
+                    <span aria-live="polite" className="absolute bottom-2 left-2 rounded-md bg-black/65 px-2 text-xs text-white">{slide + 1} / {total}</span>
+                  </>}
                   {p.comments > 0 && (
                     <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
                       <MessageSquare className="size-3" aria-hidden />{p.comments}
@@ -155,7 +171,7 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
                   )}
                 </div>
                 <div className="space-y-2 p-2.5 sm:p-3">
-                  <p className="wrap-anywhere whitespace-normal min-h-[2.5em] break-words text-[13px] font-semibold leading-tight">{p.title}</p>
+                  <p className="wrap-anywhere whitespace-normal min-h-[2.5em] break-words text-[13px] font-semibold leading-tight">{selection === null ? <Link href={hrefFor[p.id]} scroll={false} className="after:absolute after:inset-0">{p.title}</Link> : p.title}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">{p.format}</span>
                     <StatusPill s={p.status} />
@@ -179,7 +195,7 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
                       onChange={({ target: { checked } }) => setSelection(ids => checked ? [...(ids ?? []), p.id] : (ids ?? []).filter(id => id !== p.id))} />
                   </span>
                 </label>
-              ) : <Link href={hrefFor[p.id]} scroll={false} className={cardClass}>{card}</Link>}
+              ) : <div className={cardClass}>{card}</div>}
               {selection === null && canDelete && <button type="button" title="Excluir post" aria-label={`Excluir ${p.title}`} onClick={() => setRemoving(p)}
                 className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/75 text-white hover:bg-black pointer-coarse:size-11"><Trash2 size={16}/></button>}
             </li>;

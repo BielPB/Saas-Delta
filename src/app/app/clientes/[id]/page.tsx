@@ -266,8 +266,9 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
   const rows = (data ?? []) as Array<Pick<ContentRow, "id" | "title" | "format_id" | "stage" | "approval_status" | "production_status" | "publication_status" | "planned_publish_at"> & {
     work_status: string; editor_id: string | null; comments: { count: number }[]; content_assignees: { user_id: string }[];
   }>;
-  const thumbs = await postThumbs(rows.map(r => r.id));
   const fmtByKey = new Map(formats.map((f) => [f.id, f]));
+  const carouselIds = new Set(rows.filter(r => fmtByKey.get(r.format_id)?.key === "carousel").map(r => r.id));
+  const thumbs = await postThumbs(rows.map(r => r.id), carouselIds);
   const dateFmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Fortaleza" });
 
   const posts: GridPost[] = rows.map((r, i) => {
@@ -277,7 +278,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
     return {
       id: r.id, number: i + 1, title: r.title, format: fmtByKey.get(r.format_id)?.name ?? "Post", formatKey: fmtByKey.get(r.format_id)?.key ?? "",
       inApproval: r.stage === "client_approval" && r.production_status === "done" && ["not_sent", "awaiting", "partially_approved"].includes(r.approval_status),
-      status: postStatus(r), thumb: t?.url ?? null, link: t?.link ?? false, video: t?.video ?? null, people, comments: r.comments[0]?.count ?? 0,
+      status: postStatus(r), slides: t?.slides ?? [], thumb: t?.url ?? null, link: t?.link ?? false, video: t?.video ?? null, people, comments: r.comments[0]?.count ?? 0,
       date: r.planned_publish_at ? dateFmt.format(new Date(r.planned_publish_at)) : null,
     };
   });
