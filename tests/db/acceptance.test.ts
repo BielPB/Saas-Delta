@@ -755,3 +755,17 @@ it("edita a legenda liberada pelo portal, preserva o histórico e rejeita ediç�
   const portal = await portalGet(batch.token, session!);
   expect(portal.items[0].deliverables.find(d => d.kind === "caption")?.version).toMatchObject({id: next, text: "Texto do cliente", decidable: true});
 });
+
+it("libera um reels pulando apenas a capa depois de enviar vídeo e legenda", async () => {
+  await as(a.manager, async q => {
+    const post = await rpc<string>(q, "create_content", [a.ws, a.clientA, a.formatReels, "Reels sem capa", {}]);
+    const items = await q("select id, kind from deliverables where content_id=$1", [post]);
+    const id = (kind: string) => items.find(item => item.kind === kind)!.id;
+    await rpc(q, "add_deliverable_version", [id("video"), null, [], "https://example.org/video", null]);
+    await rpc(q, "add_deliverable_version", [id("caption"), "Legenda enviada", [], null, null]);
+    await rpc(q, "set_deliverables_skipped", [post, [id("cover")], true]);
+    await rpc(q, "submit_for_approval", [post]);
+    expect(await q("select skipped, required, current_version_id from deliverables where id=$1", [id("cover")]))
+      .toEqual([{ skipped: true, required: false, current_version_id: null }]);
+  });
+});

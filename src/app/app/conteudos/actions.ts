@@ -269,6 +269,9 @@ export async function setDeliverablesSkipped(content: string, items: string[], s
   await getContext();
   const sb = await createClient();
   const { error } = await sb.rpc("set_deliverables_skipped", { p_content: content, p_items: items, p_skip: skip });
+  if (error?.code === "PGRST202" || (error?.code === "42703" && error.message.includes("skipped"))) {
+    return fail("A opção Pular precisa da atualização de entregáveis no Supabase. Peça à administração para verificar a migração 20261202000003_review_edits.sql.");
+  }
   if (error) return fail(error);
   revalidatePath(`/app/conteudos/${content}`);
   return { ok: true, message: skip ? "Marcado como feito fora do sistema." : "Item obrigatório novamente." };
