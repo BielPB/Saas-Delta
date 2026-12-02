@@ -2,7 +2,7 @@ import { getContext, sectionPermissions, type Permission } from "@/lib/auth";
 import { googleApiKey, isConfigured } from "@/lib/env";
 import { DriveKeyProvider } from "@/components/content/link-embed";
 import { createClient } from "@/lib/supabase/server";
-import { clientNav } from "@/lib/data";
+import { clientNav, signPaths } from "@/lib/data";
 import { getSystemLogo } from "@/lib/system-logo";
 import { brandCss } from "@/lib/brand";
 import { SetupRequired } from "@/components/setup-required";
@@ -36,10 +36,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await getContext();
   const sb = await createClient();
   // Independent queries: run them together (each round trip to Supabase costs ~140 ms).
-  const [{ count }, clientsNav, systemLogo] = await Promise.all([
+  const logoPath = ctx.workspace.logo_path;
+  const [{ count }, clientsNav, headerLogo] = await Promise.all([
     sb.from("notifications").select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspace.id).is("read_at", null),
     clientNav(ctx.workspace.id),
-    getSystemLogo(),
+    logoPath ? signPaths([logoPath], 3600).then(urls => urls.get(logoPath) ?? getSystemLogo()) : getSystemLogo(),
   ]);
 
   const sections: NavSection[] = nav
@@ -56,7 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <style dangerouslySetInnerHTML={{ __html: brandCss(ctx.workspace.brand_color) }} />
     <Shell
       sections={sections}
-      systemLogo={systemLogo}
+      headerLogo={headerLogo}
       clientsNav={clientsNav}
       canManageClients={ctx.can("clients.manage")}
       unread={count ?? 0}

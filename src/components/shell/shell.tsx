@@ -20,8 +20,8 @@ const icons: Record<string, ReactNode> = {
 
 export interface NavSection { title: string; items: Array<{ href: string; label: string; icon: string }> }
 
-export function Shell({ systemLogo, sections, clientsNav, canManageClients, children, unread, user, workspace, workspaces }: {
-  systemLogo: string | null;
+export function Shell({ headerLogo, sections, clientsNav, canManageClients, children, unread, user, workspace, workspaces }: {
+  headerLogo: string | null;
   sections: NavSection[];
   clientsNav: NavClient[];
   canManageClients: boolean;
@@ -105,10 +105,9 @@ export function Shell({ systemLogo, sections, clientsNav, canManageClients, chil
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable_both-edges]">
         <Header
-          brand={<Link href="/app" aria-label="Ninne CRM — visão geral" className="ml-2 mr-1 flex shrink-0 items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element -- optimized system logo */}
-            <img src={systemLogo ?? "/brand/ninne-navbar.webp"} alt="" className="h-8 max-w-20 sm:max-w-40 object-contain" />
-            <span className="whitespace-nowrap text-sm font-semibold tracking-tight">Ninne CRM</span>
+          brand={<Link href="/app" aria-label={`${workspace.name} — visão geral`} className="ml-2 mr-1 flex shrink-0 items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- workspace or system logo */}
+            <img src={headerLogo ?? "/brand/ninne-navbar.webp"} alt="" className="h-8 max-w-32 sm:max-w-44 object-contain" />
           </Link>}
           unread={unread} user={user} workspace={workspace} workspaces={workspaces}
         />
@@ -123,7 +122,10 @@ export function Shell({ systemLogo, sections, clientsNav, canManageClients, chil
           </div>
         </main>
       </div>
-      <footer className="dock-footer"><FloatingDock items={dock} /></footer>
+      <footer className="dock-footer">
+        <FloatingDock items={dock} />
+        <span className="dock-signature">NINNE CRM</span>
+      </footer>
     </div>
   );
 }
