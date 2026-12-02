@@ -18,6 +18,28 @@ const icons: Record<string, ReactNode> = {
   gauge: <Gauge />, activity: <Activity />, bell: <Bell />, plug: <Plug />, settings: <Settings />, user: <User />,
 };
 
+/** Transparent padding must not count as dark ink. Sample the decoded logo once per load. */
+function prefersLightBar(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  try {
+    ctx.drawImage(image, 0, 0, 48, 48);
+    const { data } = ctx.getImageData(0, 0, 48, 48);
+    let darkInk = 0;
+    let totalInk = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const brightness = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      totalInk += data[i + 3];
+      if (brightness < 125) darkInk += data[i + 3];
+    }
+    return darkInk > totalInk / 2;
+  } catch {
+    return false;
+  }
+}
+
 export interface NavSection { title: string; items: Array<{ href: string; label: string; icon: string }> }
 
 export function Shell({ headerLogo, sections, clientsNav, canManageClients, children, unread, user, workspace, workspaces }: {
@@ -31,6 +53,9 @@ export function Shell({ headerLogo, sections, clientsNav, canManageClients, chil
   workspace: { id: string; name: string };
   workspaces: Array<{ id: string; name: string }>;
 }) {
+  const logoSrc = headerLogo ?? "/brand/ninne-navbar.webp";
+  const [lightBarFor, setLightBarFor] = useState<string | null>(null);
+  const [corsFallback, setCorsFallback] = useState<string | null>(null);
   const [panel, setPanel] = useState<"clients" | "more" | null>(null);
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -105,9 +130,13 @@ export function Shell({ headerLogo, sections, clientsNav, canManageClients, chil
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable_both-edges]">
         <Header
+          lightBar={lightBarFor === logoSrc}
           brand={<Link href="/app" aria-label={`${workspace.name} — visão geral`} className="ml-2 mr-1 flex shrink-0 items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element -- workspace or system logo */}
-            <img src={headerLogo ?? "/brand/ninne-navbar.webp"} alt="" className="h-8 max-w-32 sm:max-w-44 object-contain" />
+            <img key={logoSrc} src={logoSrc} crossOrigin={corsFallback === logoSrc ? undefined : "anonymous"}
+              onError={() => setCorsFallback(logoSrc)}
+              onLoad={e => setLightBarFor(prefersLightBar(e.currentTarget) ? logoSrc : null)}
+              alt="" className="h-8 max-w-32 object-contain drop-shadow-[0_0_1px_#ffffffaa] sm:max-w-44" />
           </Link>}
           unread={unread} user={user} workspace={workspace} workspaces={workspaces}
         />

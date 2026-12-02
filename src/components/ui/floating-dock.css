@@ -21,8 +21,10 @@ html:has(.app-shell) {
   position: absolute;
   inset-inline-end: max(18px, env(safe-area-inset-right));
   bottom: 4px;
-  color: var(--fg);
-  opacity: .5;
+  border-radius: 5px;
+  padding: 5px 8px;
+  background-color: #5b010b;
+  color: #fff1df;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: .12em;
@@ -65,8 +67,8 @@ html:has(.app-shell) {
   .delta-dock li[data-zoom=near] .dock-disc {transform:scale(1.16)}
 }
 @media (max-width:767px) {
-  .app-shell { --dock-clearance: 84px }
-  .dock-footer { padding-bottom: 16px }
+  .app-shell { --dock-clearance: 94px }
+  .dock-footer { padding-bottom: 25px }
   .dock-signature { bottom: 0 }
   .delta-dock { max-width:100% }
   .delta-dock ul { gap:0; padding:3px 4px }
