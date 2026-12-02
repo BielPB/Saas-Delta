@@ -12,9 +12,9 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { data: label } = TOKEN_RE.test(token) && isConfigured()
     ? await portalRpc().rpc("approval_share_label", { p_token: token })
     : { data: null };
-  const title = typeof label === "string" && label ? label : "Preview de feed · Ninne CRM";
+  const title = typeof label === "string" && label ? label : "Conteúdos para aprovação · Ninne CRM";
   const description = "Confira as publicações, aprove os conteúdos ou peça ajustes à equipe.";
-  const image = { url: new URL("/brand/preview-feed.jpg", await appOrigin()).href, width: 1200, height: 630, alt: "Ninne CRM — Preview de feed" };
+  const image = { url: new URL(label ? `/aprovacao/${token}/capa` : "/brand/approval-card.jpg", await appOrigin()).href, width: 1200, height: 630, alt: "Ninne CRM — Conteúdos para aprovação" };
   return {
     title: { absolute: title },
     description,

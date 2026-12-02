@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/logo";
 import { getBrowserClient } from "@/lib/supabase/browser";
 
 type OtpType = "invite" | "recovery" | "email" | "signup" | "magiclink" | "email_change";
@@ -35,8 +36,9 @@ export default function ConfirmPage() {
     : params?.type === "recovery" ? "Redefinir sua senha" : "Confirmar acesso";
 
   return (
-    <main className="grid min-h-dvh place-items-center px-6">
+    <main className="ninne-access ninne-board grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 text-center">
+        <Logo className="mb-6" />
         {params === undefined ? (
           <p className="text-sm text-muted" role="status">Carregando…</p>
         ) : params === null || state === "failed" ? (

@@ -1,4 +1,5 @@
 "use client";
+import { ApprovalShareCard } from "@/components/content/approval-share-card";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
@@ -42,17 +43,16 @@ export function BatchBuilder({ clients, clientId, sensitive, contents, preselect
   const pick = (ids: string[]) => setSel(new Set(ids));
 
   if (result) {
-    const msg = `Olá! Os conteúdos de ${clients.find((c) => c.id === clientId)?.name} estão prontos para sua avaliação: ${result.url}${pin ? `\nPIN: ${pin}` : ""}`;
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><Check className="size-5 text-[var(--tone-success-fg)]" /> Link gerado</div>
-        <p className="text-sm text-muted">Copie agora: por segurança o link não pode ser exibido novamente (só o hash é armazenado). Se perder, gere um novo no lote.</p>
-        <div className="flex gap-2"><Input readOnly value={result.url} onFocus={(e) => e.target.select()} aria-label="Link de aprovação" className="font-mono text-xs" />
+        <p className="text-sm text-muted">Compartilhe o card antes de fechar.</p>
+        <div className="grid gap-2"><ApprovalShareCard url={result.url} label="Abrir conteúdos para aprovação" />
           <Button onClick={() => navigator.clipboard.writeText(result.url).then(() => toast.success("Link copiado."))}><Copy /> Copiar</Button></div>
         {pin && <p className="text-sm">PIN do link: <span className="font-mono font-semibold">{pin}</span> <span className="text-muted">(envie por um canal separado quando o material for sensível)</span></p>}
         <div className="flex flex-wrap gap-2">
           <a className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg" target="_blank" rel="noreferrer noopener"
-            href={`https://wa.me/?text=${encodeURIComponent(msg)}`}><MessageCircle className="size-4" /> Enviar pelo WhatsApp</a>
+            href={`https://wa.me/?text=${encodeURIComponent(result.url)}`}><MessageCircle className="size-4" /> Enviar pelo WhatsApp</a>
           <Button onClick={() => router.push("/app/aprovacoes")}>Ver lotes</Button>
         </div>
       </div>

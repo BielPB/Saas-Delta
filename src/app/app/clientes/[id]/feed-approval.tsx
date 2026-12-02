@@ -1,4 +1,5 @@
 "use client";
+import { ApprovalShareCard } from "@/components/content/approval-share-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -67,7 +68,6 @@ export function FeedApproval({ tiles: initialTiles, clientId, clientName, ym, mo
     if (!r.ok) { toast.error(r.error); return; }
     setConfirm(false); setResult(r.data!); router.refresh();
   });
-  const message = result?.url ? `Preview — ${clientName} · ${monthLabel}\nConfira e aprove as publicações:\n${result.url}${result.pin ? `\n(o PIN segue em outra mensagem)` : ""}` : "";
 
   return (
     <section aria-label="Preview do feed">
@@ -155,15 +155,15 @@ export function FeedApproval({ tiles: initialTiles, clientId, clientName, ym, mo
 
       <Dialog open={result !== null} onClose={() => setResult(null)} size="sm" title={result?.url ? "Link de aprovação pronto" : "Adicionados ao link do mês"}
         description={result ? (result.url
-          ? `${result.sent} post(s) no link.${result.skipped ? ` ${result.skipped} ficaram de fora.` : ""} Copie agora: por segurança ele não é mostrado de novo.`
+          ? `${result.sent} post(s) no link.${result.skipped ? ` ${result.skipped} ficaram de fora.` : ""} Compartilhe o card antes de fechar.`
           : `${result.sent} post(s) entraram no link de ${monthLabel} que o cliente já recebeu. Ele vê os novos posts no mesmo endereço.`) : undefined}>
         {result?.url && (
           <div className="space-y-3">
-            <p className="break-all rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-xs">{result.url}</p>
+            <ApprovalShareCard url={result.url} label={`Abrir o feed de ${clientName} · ${monthLabel}`} />
             {result.pin && <p className="text-sm">PIN do link: <strong className="tabular">{result.pin}</strong> <span className="text-muted">(mande em outra mensagem)</span></p>}
             <div className="flex flex-wrap gap-2">
               <Button className="flex-1" onClick={() => navigator.clipboard.writeText(result.url!).then(() => toast.success("Link copiado."))}><Copy /> Copiar link</Button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer noopener"
+              <a href={`https://wa.me/?text=${encodeURIComponent(result.url)}`} target="_blank" rel="noreferrer noopener"
                 className={cn("inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-semibold text-accent-fg")}>
                 <MessageCircle className="size-4" aria-hidden /> Enviar no WhatsApp
               </a>

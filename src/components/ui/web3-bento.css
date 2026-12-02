@@ -124,7 +124,10 @@
 
 .delta-bento-grid .delta-bento-hero {
   min-height: 190px;
-  background: radial-gradient(ellipse at 83% 0%, #65678875, transparent 58%), linear-gradient(112deg,#182224,#222c31 57%,#373b52);
+  --highlight:#ffa044;
+  color:#fff3e3;
+  background:linear-gradient(#f9dcc90b 1px,transparent 1px),linear-gradient(90deg,#f9dcc90b 1px,transparent 1px),linear-gradient(115deg,#35060f,#650d20);
+  background-size:44px 44px,44px 44px,auto;
 }
 .delta-bento-hero .delta-bento-bars { height:64px }
 .delta-queues { grid-area:queues; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
@@ -139,12 +142,10 @@
 
 @media (min-width:781px) {
   .delta-bento-grid .delta-bento-hero { position:relative; isolation:isolate; overflow:hidden }
-  .delta-bento-hero::before, .delta-bento-hero::after {
-    position:absolute; content:""; z-index:-1; pointer-events:none; inset:-42% 19% -32% auto; width:30%;
-    clip-path:polygon(46% 0,100% 30%,78% 100%,5% 69%);
-    background:conic-gradient(from 40deg at 46% 48%,#abb6ff66 0 25%,#6d83ad66 25% 48%,#c0cbff30 48% 73%,#52629a80 73%);
+  .delta-bento-hero::before {
+    position:absolute; content:""; z-index:-1; pointer-events:none; inset:-35% 13% -32% 40%;
+    background:url("/brand/ninne-navbar.webp") center / contain no-repeat; opacity:.08;
   }
-  .delta-bento-hero::after { transform:translate(36%,10%) scale(.78); opacity:.72 }
 }
 
 .delta-bento-grid .delta-bento-trend {

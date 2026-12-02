@@ -1,4 +1,5 @@
 "use client";
+import { ApprovalShareCard } from "@/components/content/approval-share-card";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Copy, RefreshCw, ShieldX } from "lucide-react";
@@ -36,7 +37,7 @@ export function LinkControls({ batchId, liveLinkId, sensitive }: { batchId: stri
       <Dialog open={rotate} onClose={() => { setRotate(false); setUrl(null); }} title="Novo link de acesso" description="O link atual, se existir, é revogado. O cliente continua vendo as mesmas avaliações e versões.">
         {url ? (
           <div className="space-y-2">
-            <div className="flex gap-2"><Input readOnly value={url} className="font-mono text-xs" onFocus={(e) => e.target.select()} aria-label="Novo link" />
+            <div className="grid gap-2"><ApprovalShareCard url={url} label="Abrir conteúdos para aprovação" />
               <Button onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Link copiado."))}><Copy /> Copiar</Button></div>
             <p className="text-xs text-muted">Copie agora: o link não é exibido de novo.</p>
           </div>

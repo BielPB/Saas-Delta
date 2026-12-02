@@ -1,4 +1,5 @@
 "use client";
+import { ApprovalShareCard } from "@/components/content/approval-share-card";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Loader2, MessageCircle, Send } from "lucide-react";
@@ -23,7 +24,6 @@ export function VideoApprovalButton({ clientId, clientName, ym, contentIds }: { 
     if (!r.ok) { setError(r.error); return; }
     setConfirm(false); setResult(r.data!); router.refresh();
   });
-  const message = result ? `Vídeos — ${clientName} · ${monthLabel}\nAssista e aprove os vídeos:\n${result.url}${result.pin ? "\n(o PIN segue em outra mensagem)" : ""}` : "";
 
   return (
     <>
@@ -42,14 +42,14 @@ export function VideoApprovalButton({ clientId, clientName, ym, contentIds }: { 
       </Dialog>
 
       <Dialog open={result !== null} onClose={() => setResult(null)} size="sm" title="Link dos vídeos pronto"
-        description={result ? `${result.sent} vídeo(s) no link.${result.skipped ? ` ${result.skipped} ficaram de fora.` : ""} Copie agora: por segurança ele não é mostrado de novo.` : undefined}>
+        description={result ? `${result.sent} vídeo(s) no link.${result.skipped ? ` ${result.skipped} ficaram de fora.` : ""} Compartilhe o card antes de fechar.` : undefined}>
         {result && (
           <div className="space-y-3">
-            <p className="break-all rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-xs">{result.url}</p>
+            <ApprovalShareCard url={result.url} label={`Assistir aos vídeos revisados de ${clientName} · ${monthLabel}`} />
             {result.pin && <p className="text-sm">PIN do link: <strong className="tabular">{result.pin}</strong> <span className="text-muted">(mande em outra mensagem)</span></p>}
             <div className="flex flex-wrap gap-2">
               <Button className="flex-1" onClick={() => navigator.clipboard.writeText(result.url).then(() => toast.success("Link copiado."))}><Copy /> Copiar link</Button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer noopener"
+              <a href={`https://wa.me/?text=${encodeURIComponent(result.url)}`} target="_blank" rel="noreferrer noopener"
                 className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-semibold text-accent-fg">
                 <MessageCircle className="size-4" aria-hidden /> Enviar no WhatsApp
               </a>

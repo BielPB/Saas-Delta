@@ -189,3 +189,17 @@ a, button, input, select, textarea, label, summary { -webkit-tap-highlight-color
   .client-pick-row { display:flex; min-height:44px }
   .client-pick-action { display:block; position:sticky; top:0; z-index:1; background:var(--surface) }
 }
+
+.ninne-board {
+  background-color: #520a18;
+  background-image: linear-gradient(#f9dcc90c 1px, transparent 1px), linear-gradient(90deg, #f9dcc90c 1px, transparent 1px), radial-gradient(ellipse at top right, #71142a, #350711);
+  background-size: 52px 52px, 52px 52px, auto;
+}
+.ninne-access { --accent: #650e23; --accent-fg: #fff5e6; --accent-ink: #922642 }
+.dark .ninne-access { --accent: #f0d4bd; --accent-fg: #450b17; --accent-ink: #f0d4bd }
+@media (min-width:1024px) {
+  .ninne-access aside::before { content:""; position:absolute; inset:12% -10% 8% 15%; background:url("/brand/ninne-navbar.webp") center / contain no-repeat; opacity:.08; pointer-events:none }
+}
+@media (max-width:1023px) {
+  .ninne-access.grid { grid-template-rows:auto 1fr }
+}

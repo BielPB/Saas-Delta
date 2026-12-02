@@ -689,8 +689,13 @@ it("mostra o título do lote na prévia pública somente para links ativos sem P
   const batch = await sendBatch([post]);
   const locked = await sendBatch([post], { pin: "4821" });
   const label = (token: string) => asAnon(q => rpc(q, "approval_share_label", [token]));
+  const art = (token: string) => admin(q => rpc(q, "approval_card_art", [token]));
+  expect(await art(batch.token)).toMatchObject({name:"Lote semanal", client_id:a.clientA});
+  expect(await art(locked.token)).toBeNull();
+  await expect(asAnon(q => rpc(q, "approval_card_art", [batch.token]))).rejects.toThrow(/permission denied/);
   expect(await label(batch.token)).toBe("Lote semanal");
   expect(await label(locked.token)).toBeNull();
   await as(a.manager, q => rpc(q, "revoke_approval_link", [batch.link_id]));
   expect(await label(batch.token)).toBeNull();
+  expect(await art(batch.token)).toBeNull();
 });
