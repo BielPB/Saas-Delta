@@ -16,11 +16,14 @@ it.each([true, false])("renders the workspace logo in the shared JPEG (with cove
   const download = vi.fn(async (path: string) => ({ data: await makeImage(path === logoPath ? "#00ff00" : "#111111") }));
   admin.mockReturnValue({
     rpc: async () => ({ data: { workspace: "agency", client_id: "client", client: "Cliente", name: "Lote", path: withCover ? coverPath : null } }),
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { logo_path: logoPath } }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { logo_path: logoPath, brand_color: "#205aa0" } }) }) }) }),
     storage: { from: () => ({ download }) },
   });
   const response = await GET(new Request("https://example.org"), { params: Promise.resolve({ token: "a".repeat(64) }) });
-  const sample = await sharp(Buffer.from(await response.arrayBuffer())).extract({
+  const image = Buffer.from(await response.arrayBuffer());
+  const background = await sharp(image).extract({ left: 1000, top: 600, width: 1, height: 1 }).raw().toBuffer();
+  [32, 90, 160].forEach((expected, i) => expect(Math.abs(background[i] - expected)).toBeLessThan(4));
+  const sample = await sharp(image).extract({
     left: withCover ? 1038 : 600, top: withCover ? 462 : 205, width: 1, height: 1,
   }).raw().toBuffer();
   expect(download).toHaveBeenCalledWith(logoPath);

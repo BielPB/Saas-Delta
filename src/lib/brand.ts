@@ -35,8 +35,15 @@ function until(c: RGB, to: RGB, bg: RGB, min: number): RGB {
   return out;
 }
 
+export function approvalCardColors(raw: string | null | undefined) {
+  const background = raw && HEX.test(raw) ? raw : DEFAULT_BRAND;
+  const rgb = toRgb(background);
+  const foreground = contrast(rgb, WHITE) >= contrast(rgb, BLACK) ? "#ffffff" : "#000000";
+  return { background, foreground };
+}
+
 export function brandCss(raw: string | null | undefined): string {
-  const hex = raw && HEX.test(raw) ? raw : DEFAULT_BRAND;
+  const { background: hex, foreground } = approvalCardColors(raw);
   if (hex.toLowerCase() === DEFAULT_BRAND.toLowerCase()) return ""; // default theme already has it
   const c = toRgb(hex);
   const fg = (bg: RGB) => (contrast(bg, WHITE) >= contrast(bg, CARBON) ? "#ffffff" : "#171717");
@@ -49,7 +56,7 @@ export function brandCss(raw: string | null | undefined): string {
   const darkInk = until(c, WHITE, PAGE_DARK, 4.5);
   const darkSoft = mix(c, [11, 11, 11], 0.78);
 
-  const light = `--accent:${hex};--accent-fg:${fg(c)};--accent-soft:${toHex(lightSoft)};--accent-ink:${toHex(lightInk)};--tone-accent-bg:${toHex(lightSoft)};--tone-accent-fg:${toHex(lightInk)};`;
+  const light = `--approval-card-bg:${hex};--approval-card-fg:${foreground};--accent:${hex};--accent-fg:${fg(c)};--accent-soft:${toHex(lightSoft)};--accent-ink:${toHex(lightInk)};--tone-accent-bg:${toHex(lightSoft)};--tone-accent-fg:${toHex(lightInk)};`;
   const dark = `--accent:${toHex(darkAccent)};--accent-fg:${fg(darkAccent)};--accent-soft:${toHex(darkSoft)};--accent-ink:${toHex(darkInk)};--ring:${toHex(darkInk)};--tone-accent-bg:${toHex(darkSoft)};--tone-accent-fg:${toHex(darkInk)};`;
   // :root:root / :root.dark beat the defaults in globals.css whatever the stylesheet order.
   return `:root:root{${light}}:root.dark{${dark}}`;
