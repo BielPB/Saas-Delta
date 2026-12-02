@@ -30,11 +30,11 @@
 .delta-bento-grid header { align-items: flex-start; flex-wrap:wrap }
 .delta-bento-grid h2, .delta-bento-grid small { font-size:.78rem; font-weight:500; line-height:1.4; color:#cbd1d0 }
 .delta-bento-grid strong, .delta-bento-axis, .delta-bento-mix b { font-variant-numeric: tabular-nums }
-.delta-bento-hero { grid-area:hero; min-height:260px }
+.delta-bento-hero { grid-area:hero }
 .delta-bento-hero h1 { font-size:clamp(1.45rem,2.5vw,2.6rem); line-height:1.08; font-weight:650; letter-spacing:-.055em }
-.delta-bento-hero header > div:first-child { flex:1 1 10rem; min-width:0 }
+.delta-bento-hero header > div:first-child { grid-area:greeting; min-width:0; overflow-wrap:anywhere }
 .delta-bento-hero em { color:var(--highlight); font-style:normal }
-.delta-bento-hero-value { max-width:11rem; text-align:right }
+.delta-bento-hero-value { grid-area:metric; max-width:11rem; text-align:right }
 .delta-bento-hero-value strong, .delta-bento-wallet strong, .delta-bento-gauge strong, .delta-bento-mix strong, .delta-bento-attention strong { display:block; font-size:clamp(1.5rem,2.4vw,2.4rem); line-height:1.2; letter-spacing:-.06em }
 .delta-bento-bars { margin:24px 0 8px; height:125px; display:flex; align-items:end; gap:3px; margin-top:auto; padding-top:12px }
 .delta-bento-bars span { flex:1; border-radius:4px; min-width:0 }
@@ -94,8 +94,6 @@
 }
 @media (max-width:560px) {
   .delta-bento-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"hero" "queues" "clients" "gauge" "trend" "mix" "goal" "attention" }
-  .delta-bento-hero { min-height:225px }
-  .delta-bento-hero-value { flex-basis:100%; max-width:none; text-align:left }
   .delta-bento-gauge svg { margin-top:12px }
 }
 
@@ -140,12 +138,29 @@
 @media (max-width:780px) { .delta-queues { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:480px) { .delta-queues a { padding:12px; gap:6px } .delta-queues a > svg:last-child { display:none } }
 
-@media (min-width:781px) {
-  .delta-bento-grid .delta-bento-hero { position:relative; isolation:isolate; overflow:hidden }
-  .delta-bento-hero::before {
-    position:absolute; content:""; z-index:-1; pointer-events:none; inset:-35% 13% -32% 40%;
-    background:url("/brand/ninne-navbar.webp") center / contain no-repeat; opacity:.08;
+.delta-bento-hero > header {
+  display:grid;
+  grid-template-columns:minmax(0, 3fr) minmax(0, 2fr) minmax(8rem, 1fr);
+  grid-template-areas:"greeting mark metric";
+  align-items:center;
+  gap:clamp(12px, 2cqi, 28px);
+}
+.delta-bento-hero > header::before {
+  content:"";
+  grid-area:mark;
+  justify-self:center;
+  width:min(100%, 8rem);
+  aspect-ratio:5 / 4;
+  background:url("/brand/ninne-navbar.webp") center / contain no-repeat;
+  opacity:.12;
+}
+.delta-bento-hero-value { justify-self:end }
+@container (max-width: 35rem) {
+  .delta-bento-hero > header {
+    grid-template-columns:minmax(0, 1fr) clamp(42px, 14cqi, 70px);
+    grid-template-areas:"greeting mark" "metric metric";
   }
+  .delta-bento-hero-value { justify-self:start; max-width:none; text-align:left }
 }
 
 .delta-bento-grid .delta-bento-trend {
