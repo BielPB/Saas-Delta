@@ -157,7 +157,7 @@ export async function registerAsset(meta: z.input<typeof assetMeta>): Promise<Ac
 export async function findDuplicate(client: string | null, name: string, size: number) {
   const ctx = await getContext();
   const sb = await createClient();
-  let q = sb.from("file_assets").select("id, name, created_at").eq("workspace_id", ctx.workspace.id).eq("name", name).eq("size_bytes", size).is("archived_at", null).limit(1);
+  let q = sb.from("file_assets").select("id, name, created_at").eq("workspace_id", ctx.workspace.id).eq("name", name).eq("size_bytes", size).eq("status", "available").is("archived_at", null).limit(1);
   q = client ? q.eq("client_id", client) : q.is("client_id", null);
   const { data } = await q;
   return (data?.[0] as { id: string; name: string; created_at: string } | undefined) ?? null;

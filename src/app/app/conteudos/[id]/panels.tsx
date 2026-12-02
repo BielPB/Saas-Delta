@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { CalendarCheck, CheckCheck, Copy, Link2, MoreHorizontal, Pencil, ShieldOff, Stamp, Upload, XCircle } from "lucide-react";
+import { CalendarCheck, Check, CheckCheck, Copy, Link2, MoreHorizontal, Pencil, ShieldOff, Stamp, Upload, XCircle } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog, Menu, MenuItem, useToast } from "@/components/ui/overlay";
@@ -104,6 +104,7 @@ export function DeliverablesManager({ contentId, workspaceId, clientId, serviceI
               <p className="text-[13px] font-medium">{d.title} {!d.required && <span className="text-xs font-normal text-muted">(opcional)</span>}</p>
               <p className="text-xs text-muted">{deliverableKind[d.kind]} · {d.versions ? `${d.versions} versão(ões), atual V${d.current}` : "nenhuma versão"}{d.clientFacing ? "" : " · interno"}</p>
             </div>
+            {d.versions > 0 && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--tone-success-fg)]"><Check size={14} aria-hidden /> Já enviado</span>}
             {d.clientFacing && d.versions > 0 && <VersionBadge s={d.approval} />}
             {canInvalidate && d.approval === "approved" && (
               <Button size="sm" variant="ghost" onClick={() => setInval(d)}><ShieldOff /> Invalidar</Button>

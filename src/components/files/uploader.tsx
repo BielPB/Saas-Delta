@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as tus from "tus-js-client";
-import { FileUp, Loader2, Pause, Play, X } from "lucide-react";
+import { Check, FileUp, Loader2, Pause, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { bytes } from "@/lib/format";
@@ -202,6 +202,12 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
                   {category === "carousel" && <span className="mr-2 font-semibold">{index === 0 ? "1 · Capa" : index + 1}</span>}
                   {it.name}
                 </span>
+                {(it.status === "done" || it.status === "duplicate") && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--tone-success-fg)]">
+                    <Check size={14} aria-hidden />
+                    {it.status === "duplicate" || !it.file || it.assetId === it.duplicateOf?.id ? "Já enviado" : "Enviado"}
+                  </span>
+                )}
                 {it.size !== null && <span className="tabular shrink-0 text-xs text-muted">{bytes(it.size)}</span>}
                 {category === "carousel" && <>
                   <Button size="icon-sm" variant="ghost" disabled={index === 0} aria-label={`Mover foto ${index + 1} para cima`} onClick={() => moveSlide(index, -1)}>↑</Button>
@@ -212,15 +218,15 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
                 {it.status === "done" && category === "carousel" && <Button size="icon-sm" variant="ghost" aria-label={`Retirar ${it.name} do carrossel`} onClick={() => setItems(xs => xs.filter(x => x.key !== it.key))}><X /></Button>}
                 {it.status !== "done" && <Button size="icon-sm" variant="ghost" aria-label="Cancelar envio" onClick={() => { it.upload?.abort(true); setItems((xs) => xs.filter((x) => x.key !== it.key)); }}><X /></Button>}
               </div>
-              {(it.status === "uploading" || it.status === "paused" || it.status === "done") && (
+              {(it.status === "uploading" || it.status === "paused") && (
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={it.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Envio de ${it.name}`}>
-                  <div className={cn("h-full transition-[width]", it.status === "done" ? "bg-accent" : "bg-fg/70")} style={{ width: `${it.progress}%` }} />
+                  <div className="h-full bg-fg/70 transition-[width]" style={{ width: `${it.progress}%` }} />
                 </div>
               )}
               {it.status === "checking" && <p className="mt-1 flex items-center gap-1 text-xs text-muted"><Loader2 className="size-3 animate-spin" /> Verificando duplicidade…</p>}
               {it.status === "duplicate" && it.duplicateOf && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-[var(--tone-warning-fg)]">Já existe um arquivo idêntico (mesmo nome e tamanho).</span>
+                  <span className="text-[var(--tone-warning-fg)]">Já existe um arquivo com este nome e tamanho.</span>
                   <Button size="sm" onClick={() => { patch(it.key, { status: "done", progress: 100, assetId: it.duplicateOf!.id }); }}>Usar existente</Button>
                   <Button size="sm" variant="ghost" onClick={() => void start(it)}>Enviar mesmo assim</Button>
                 </div>
