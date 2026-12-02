@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     : { data: null };
   const title = typeof label === "string" && label ? label : "Conteúdos para aprovação · Ninne CRM";
   const description = "Confira as publicações, aprove os conteúdos ou peça ajustes à equipe.";
-  const image = { url: new URL(label ? `/aprovacao/${token}/capa` : "/brand/approval-card.jpg", await appOrigin()).href, width: 1200, height: 630, alt: "Ninne CRM — Conteúdos para aprovação" };
+  const image = { url: new URL(label ? `/aprovacao/${token}/capa` : "/brand/approval-card.jpg", await appOrigin()).href, width: 1200, height: 630, alt: title };
   return {
     title: { absolute: title },
     description,
