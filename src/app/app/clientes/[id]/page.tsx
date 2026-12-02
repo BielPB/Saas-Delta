@@ -256,7 +256,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
   const m0 = `${ym}-01T00:00:00Z`; const m1 = `${shiftMonth(ym, 1)}-01T00:00:00Z`;
   const [{ data }, members] = await Promise.all([
     groupFormats.length
-      ? sb.from("content_items").select("id,title,format_id,stage,approval_status,production_status,publication_status,work_status,editor_id,planned_publish_at,comments(count),content_assignees(user_id)").eq("workspace_id", ws).eq("client_id", clientId).is("archived_at", null)
+      ? sb.from("content_items").select("id,title,format_id,stage,approval_status,production_status,publication_status,work_status,editor_id,planned_publish_at,comments(count),content_assignees(user_id),deliverables(client_facing,required,current_version_id,deliverable_versions!deliverables_current_version_fk(released_at))").eq("workspace_id", ws).eq("client_id", clientId).is("archived_at", null)
         .neq("publication_status", "cancelled").in("format_id", groupFormats.map((f) => f.id))
         .or(`and(planned_publish_at.gte.${m0},planned_publish_at.lt.${m1}),and(planned_publish_at.is.null,created_at.gte.${m0},created_at.lt.${m1})`)
         .order("planned_publish_at", { ascending: true, nullsFirst: false }).order("code").limit(300)
@@ -265,6 +265,7 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
   ]);
   const rows = (data ?? []) as Array<Pick<ContentRow, "id" | "title" | "format_id" | "stage" | "approval_status" | "production_status" | "publication_status" | "planned_publish_at"> & {
     work_status: string; editor_id: string | null; comments: { count: number }[]; content_assignees: { user_id: string }[];
+    deliverables: { client_facing: boolean; required: boolean; current_version_id: string | null; deliverable_versions: { released_at: string | null } | null }[];
   }>;
   const fmtByKey = new Map(formats.map((f) => [f.id, f]));
   const carouselIds = new Set(rows.filter(r => fmtByKey.get(r.format_id)?.key === "carousel").map(r => r.id));
@@ -275,8 +276,12 @@ async function PostsTab({ ws, clientId, tab, ym, postId, formats, services, me, 
     const people = [...new Set([...r.content_assignees.map(a => a.user_id), ...(r.editor_id ? [r.editor_id] : [])])]
       .map((u) => members.get(u)).filter(Boolean).map((m) => ({ name: m!.full_name, avatar: m!.avatar_url }));
     const t = thumbs.get(r.id);
+    const clientVersions = r.deliverables.filter(d => d.client_facing && d.current_version_id);
     return {
       id: r.id, number: i + 1, title: r.title, format: fmtByKey.get(r.format_id)?.name ?? "Post", formatKey: fmtByKey.get(r.format_id)?.key ?? "",
+      releasedForApproval: r.stage === "client_approval" && clientVersions.length > 0 &&
+        clientVersions.every(d => d.deliverable_versions?.released_at) &&
+        !r.deliverables.some(d => d.required && !d.current_version_id),
       inApproval: r.stage === "client_approval" && r.production_status === "done" && ["not_sent", "awaiting", "partially_approved"].includes(r.approval_status),
       status: postStatus(r), slides: t?.slides ?? [], thumb: t?.url ?? null, link: t?.link ?? false, video: t?.video ?? null, people, comments: r.comments[0]?.count ?? 0,
       date: r.planned_publish_at ? dateFmt.format(new Date(r.planned_publish_at)) : null,

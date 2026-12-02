@@ -8,7 +8,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, Link2, MessageSquar
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Dialog, useToast } from "@/components/ui/overlay";
-import { Avatar } from "@/components/ui/primitives";
+import { Avatar, Badge } from "@/components/ui/primitives";
 import { postStatusMeta, type PostStatusKey } from "@/lib/post-status";
 import { cn } from "@/lib/utils";
 import { createPost, deleteClientPost } from "./post-actions";
@@ -22,7 +22,7 @@ const VIDEO_FORMATS = new Set(["reels", "stories", "institutional", "ad", "paid_
 
 export interface GridPost {
   id: string; number: number; title: string; format: string; formatKey: string; status: PostStatusKey;
-  slides: string[]; inApproval: boolean; thumb: string | null; link: boolean; video?: string | null; people: Array<{ name: string; avatar: string | null }>; comments: number; date: string | null;
+  slides: string[]; releasedForApproval: boolean; inApproval: boolean; thumb: string | null; link: boolean; video?: string | null; people: Array<{ name: string; avatar: string | null }>; comments: number; date: string | null;
 }
 
 const toneCls: Record<string, string> = {
@@ -175,6 +175,7 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">{p.format}</span>
                     <StatusPill s={p.status} />
+                    {p.releasedForApproval && <Badge tone="progress" className="rounded-full px-2" dot>Para aprovação</Badge>}
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex -space-x-1.5">
