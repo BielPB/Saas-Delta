@@ -197,7 +197,7 @@ export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientI
                 </label>
               ) : <div className={cardClass}>{card}</div>}
               {selection === null && canDelete && <button type="button" title="Excluir post" aria-label={`Excluir ${p.title}`} onClick={() => setRemoving(p)}
-                className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/75 text-white hover:bg-black pointer-coarse:size-11"><Trash2 size={16}/></button>}
+                className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus-visible:bg-black/60 pointer-coarse:size-11 [&_svg]:drop-shadow-sm"><Trash2 size={16}/></button>}
             </li>;
           })}
         </ul>

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Check, ChevronDown, Loader2, Plus, X } from "lucide-react";
+import { Check, ListChecks, ChevronDown, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/overlay";
@@ -24,36 +24,39 @@ export function OnboardingBar({ clientId, items, canEdit }: { clientId: string; 
   return (
     <section aria-label="Onboarding do cliente" className="mb-5 rounded-xl border border-border bg-surface">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Etapas de onboarding</span>
-        <span className="tabular text-xs text-muted">{done}/{list.length}</span>
-        <span className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-accent" style={{ width: `${list.length ? (done / list.length) * 100 : 0}%` }} /></span>
-        {done === list.length && <span className="text-xs font-medium text-[var(--tone-success-fg)]">Concluído</span>}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"><ListChecks size={19} aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">Etapas de onboarding</span>
+          <span className="block text-xs text-muted">{done} de {list.length} concluídas</span>
+        </span>
+        <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3 sm:w-36"><span className="block h-full rounded-full bg-accent transition-[width]" style={{ width: `${list.length ? (done / list.length) * 100 : 0}%` }} /></span>
         <ChevronDown className={cn("ml-auto size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
+        <div className="grid gap-2 border-t border-border p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
           {list.map((i) => (
-            <span key={i.id} className={cn("group inline-flex items-center rounded-full border text-xs", i.done ? "border-accent-ink/50 bg-accent-soft" : "border-border")}>
+            <span key={i.id} className={cn("group flex min-w-0 items-center rounded-lg border text-[13px] transition-colors", i.done ? "border-accent-ink/50 bg-accent-soft" : "border-border bg-surface-2/45")}>
               <button type="button" disabled={!canEdit} onClick={() => persist(list.map((x) => (x.id === i.id ? { ...x, done: !x.done } : x)))}
-                aria-pressed={i.done} className={cn("inline-flex items-center gap-1.5 py-1 pl-2.5 pr-2 pointer-coarse:py-1.5", i.done ? "text-fg line-through decoration-muted" : "text-muted hover:text-fg")}>
-                <span className={cn("flex size-3.5 items-center justify-center rounded-full border", i.done ? "border-accent bg-accent text-accent-fg" : "border-border-strong")}>
+                aria-pressed={i.done} className={cn("flex min-h-10 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left wrap-anywhere", i.done ? "text-fg line-through decoration-muted" : "text-muted hover:text-fg")}>
+                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border", i.done ? "border-accent bg-accent text-accent-fg" : "border-border-strong")}>
                   {i.done && <Check className="size-2.5" strokeWidth={3} aria-hidden />}
                 </span>
                 {i.label}
               </button>
               {canEdit && (
                 <button type="button" aria-label={`Remover ${i.label}`} onClick={() => persist(list.filter((x) => x.id !== i.id))}
-                  className="mr-1.5 hidden text-subtle hover:text-fg group-hover:inline pointer-coarse:inline pointer-coarse:p-1"><X className="size-3" /></button>
+                  className="mr-1 rounded p-2 text-muted opacity-0 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"><X className="size-3" /></button>
               )}
             </span>
           ))}
           {canEdit && (
             <form className="inline-flex" onSubmit={(e) => { e.preventDefault(); const l = adding.trim(); if (!l) return; persist([...list, { id: crypto.randomUUID(), label: l, done: false }]); setAdding(""); }}>
-              <label className="inline-flex items-center gap-1 rounded-full border border-dashed border-border-strong px-2 py-0.5 text-xs text-muted focus-within:text-fg">
+              <div className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 text-[13px] text-muted focus-within:border-fg">
                 <Plus className="size-3" aria-hidden />
-                <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Nova etapa" aria-label="Nova etapa de onboarding" className="w-24 bg-transparent outline-none" />
-              </label>
+                <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Nova etapa" aria-label="Nova etapa de onboarding" className="min-w-0 flex-1 bg-transparent outline-none" />
+                {adding.trim() && <button type="submit" className="rounded px-1.5 py-1 text-xs font-medium text-fg">Adicionar</button>}
+              </div>
             </form>
           )}
         </div>

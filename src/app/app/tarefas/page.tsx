@@ -55,7 +55,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Tarefas da equipe" description="Tarefas avulsas (reunião, gravação, captação…) e etapas de produção. Use “Nova tarefa” para atribuir algo a alguém."
+      <PageHeader title="Tarefas da equipe" description={`${total} ${total === 1 ? "tarefa" : "tarefas"} nesta visualização`}
         actions={ctx.can("tasks.manage") && <NewTaskButton clients={clients} posts={await openPostsLite(ctx.workspace.id)} members={active.map((m) => ({ id: m.user_id, name: m.full_name }))} />} />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup active={tabs.find((t) => t.on)?.label ?? ""} aria-label="Situação" className="flex max-w-full overflow-x-auto rounded-lg border border-border bg-surface p-0.5">
@@ -68,12 +68,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <TaskFilters clients={clients.map((c) => ({ id: c.id, name: c.name }))} members={active.map((m) => ({ id: m.user_id, name: m.full_name }))} />
       </div>
       {situacao === "sem_responsavel" && <p className="mb-2 text-xs text-muted">Mostrando tarefas abertas sem responsável.</p>}
-      <section className="rounded-lg border border-border bg-surface">
+      <section aria-label="Lista de tarefas">
         <TaskList teamView tasks={tasks} members={mm} currentUser={ctx.user.id} canManage={ctx.can("tasks.manage")} showAssigneeName
           empty={f.status ? `Nenhuma tarefa ${taskStatus[f.status].label.toLowerCase()}.` : "Nenhuma tarefa neste filtro."} />
       </section>
       <div className="mt-2 flex items-center justify-between text-xs text-muted">
-        <span className="tabular">{total} tarefa(s)</span>
         {total > page * size && <Link className="font-medium text-fg underline underline-offset-2" href={`/app/tarefas${qs({ ...raw }, { pagina: page + 1 })}`}>Próxima página</Link>}
       </div>
     </>

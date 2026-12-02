@@ -88,7 +88,7 @@ export function PostDrawer({ post, viewer, managerItems, missing, adjust, tasks,
             {prevHref ? <Link href={prevHref} scroll={false} aria-label="Post anterior" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ChevronLeft className="size-4" /></Link> : null}
             {nextHref ? <Link href={nextHref} scroll={false} aria-label="Próximo post" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ChevronRight className="size-4" /></Link> : null}
             <Link href={`/app/conteudos/${post.id}`} aria-label="Abrir página completa" title="Abrir página completa" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><ExternalLink className="size-4" /></Link>
-            {canDelete && <Button size="icon-sm" variant="ghost" disabled={pending || deleting} aria-label="Excluir post" title="Excluir post" onClick={() => setConfirmingDelete(true)}><Trash2 /></Button>}
+            {canDelete && <Button size="icon-sm" variant="ghost" className="text-muted/75 hover:text-fg focus-visible:text-fg" disabled={pending || deleting} aria-label="Excluir post" title="Excluir post" onClick={() => setConfirmingDelete(true)}><Trash2 /></Button>}
             <button type="button" onClick={close} aria-label="Fechar" className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:size-10"><X className="size-4" /></button>
           </div>
         </header>
