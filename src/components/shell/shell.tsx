@@ -105,10 +105,11 @@ export function Shell({ systemLogo, sections, clientsNav, canManageClients, chil
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable_both-edges]">
         <Header
-          brand={<Link href="/app" aria-label="Ninne CRM — visão geral" className="mr-1 flex shrink-0 items-center">{(
-            // eslint-disable-next-line @next/next/no-img-element -- optimized system logo
-            <img src={systemLogo ?? "/brand/ninne-navbar.webp"} alt="Ninne CRM" className="h-8 max-w-40 object-contain" />
-          )}</Link>}
+          brand={<Link href="/app" aria-label="Ninne CRM — visão geral" className="ml-2 mr-1 flex shrink-0 items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- optimized system logo */}
+            <img src={systemLogo ?? "/brand/ninne-navbar.webp"} alt="" className="h-8 max-w-20 sm:max-w-40 object-contain" />
+            <span className="whitespace-nowrap text-sm font-semibold tracking-tight">Ninne CRM</span>
+          </Link>}
           unread={unread} user={user} workspace={workspace} workspaces={workspaces}
         />
         <main key={workspace.id} id="conteudo" aria-busy={navigating} className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
