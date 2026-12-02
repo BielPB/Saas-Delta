@@ -13,7 +13,7 @@ import { channels, deliverableKind, textKinds, type ApprovalStatus, type Deliver
 import { toLocalInput } from "@/lib/format";
 import { parseMediaLink } from "@/lib/media-link";
 import { addComment } from "@/app/app/tarefas/actions";
-import { addVersion, archiveContents, cancelContent, duplicateContent, invalidateApproval, setAssignees, unschedulePublication, updateContent } from "../actions";
+import { setDeliverablesSkipped, addVersion, archiveContents, cancelContent, duplicateContent, invalidateApproval, setAssignees, unschedulePublication, updateContent } from "../actions";
 
 function useRun() {
   const [pending, start] = useTransition();
@@ -71,7 +71,7 @@ export function ContentActions({ content, can, clientId }: {
   );
 }
 
-export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null; previousSlides?: SavedSlide[] }
+export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; skipped?: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null; previousSlides?: SavedSlide[] }
 
 export function DeliverablesManager({ contentId, workspaceId, clientId, serviceId, deliverables, canInvalidate, bare }: {
   contentId: string; workspaceId: string; clientId: string; serviceId: string | null; deliverables: DeliverableItem[]; canInvalidate: boolean; me: string;
@@ -82,6 +82,7 @@ export function DeliverablesManager({ contentId, workspaceId, clientId, serviceI
   const [inval, setInval] = useState<DeliverableItem | null>(null);
   const [reason, setReason] = useState("");
   const { pending, run } = useRun();
+  const remaining = deliverables.filter(d => d.canUpload && d.required && !d.versions);
   // Arriving from a task's "Enviar entrega" (#entrega-video…): unfold this section, scroll to the item and open its upload dialog.
   useEffect(() => {
     const kind = decodeURIComponent(window.location.hash).match(/^#entrega-(.+)$/)?.[1];
@@ -97,13 +98,21 @@ export function DeliverablesManager({ contentId, workspaceId, clientId, serviceI
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- only on arrival
   return (
     <Panel title={bare ? undefined : "Entregáveis e versões"} padded={false} className={bare ? "rounded-none border-0 bg-transparent" : undefined}>
+      {remaining.length > 1 && <div className="flex justify-end px-4 py-2">
+        <Button size="sm" disabled={pending} onClick={() => run(() => setDeliverablesSkipped(contentId, remaining.map(d => d.id), true))}>
+          <Check /> Pular todos os obrigatórios pendentes
+        </Button>
+      </div>}
       <ul className="divide-y divide-border">
         {deliverables.map((d) => (
           <li key={d.id} id={`entrega-${d.kind}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium">{d.title} {!d.required && <span className="text-xs font-normal text-muted">(opcional)</span>}</p>
+              <p className="text-[13px] font-medium">{d.title} {!d.required && !d.skipped && <span className="text-xs font-normal text-muted">(opcional)</span>}</p>
               <p className="text-xs text-muted">{deliverableKind[d.kind]} · {d.versions ? `${d.versions} versão(ões), atual V${d.current}` : "nenhuma versão"}{d.clientFacing ? "" : " · interno"}</p>
             </div>
+            {d.skipped && <span className="inline-flex items-center gap-1 text-xs text-muted"><Check size={14} /> Feito fora do sistema</span>}
+            {d.canUpload && !d.versions && (d.required || d.skipped) && <Button size="sm" variant="ghost" disabled={pending}
+              onClick={() => run(() => setDeliverablesSkipped(contentId, [d.id], !d.skipped))}>{d.skipped ? "Desfazer" : "Pular"}</Button>}
             {d.versions > 0 && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--tone-success-fg)]"><Check size={14} aria-hidden /> Já enviado</span>}
             {d.clientFacing && d.versions > 0 && <VersionBadge s={d.approval} />}
             {canInvalidate && d.approval === "approved" && (

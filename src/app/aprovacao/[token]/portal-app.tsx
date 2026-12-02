@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { LinkEmbed } from "@/components/content/link-embed";
 import { ReviewPlayer } from "./review-player";
 import { driveSlideImage, linkThumbnail } from "@/lib/media-link";
-import { bulkApproveAction, finalizeAction, respondAction } from "./actions";
+import { editCaptionAction, bulkApproveAction, finalizeAction, respondAction } from "./actions";
 
 const kindLabel: Record<string, string> = { video: "Vídeo", cover: "Capa", caption: "Legenda", image: "Arte", carousel: "Carrossel", other: "Material" };
 const ratio = (a: string | null) => (a === "16:9" ? "16 / 9" : a === "1:1" ? "1 / 1" : a === "4:5" ? "4 / 5" : "9 / 16");
@@ -207,7 +207,7 @@ export function PortalApp({ token, data, media, initialContent }: { initialConte
           <p className="mb-4 mt-3 text-sm text-muted">Assista e responda embaixo de cada vídeo. Sua resposta é salva na hora.</p>
           <ol className="space-y-5">
             {list.map(({ it, n }, i) => (
-              <VideoRow key={it.content_id} it={it} position={i + 1} total={list.length} media={media} state={stateOf(it)}
+              <VideoRow token={token} canEditCaption={data.batch.status === "open"} key={it.content_id} it={it} position={i + 1} total={list.length} media={media} state={stateOf(it)}
                 decide={decide} onDetails={() => openItem(n, true)} />
             ))}
           </ol>
@@ -388,7 +388,7 @@ export function PortalApp({ token, data, media, initialContent }: { initialConte
             {caption && (
               <div>
                 <SectionLabel>Legenda</SectionLabel>
-                <CaptionCard d={caption} />
+                <CaptionCard key={caption.version?.id} token={token} canEdit={data.batch.status === "open"} d={caption} />
               </div>
             )}
             {others.map((d) => (
@@ -500,8 +500,8 @@ export function PortalApp({ token, data, media, initialContent }: { initialConte
 }
 
 /** One video of the list view: player, cover and caption folded, and the answer right below. */
-function VideoRow({ it, position, total, media, state, decide, onDetails }: {
-  it: PortalData["items"][number]; position: number; total: number; media: Record<string, string>;
+function VideoRow({ token, canEditCaption, it, position, total, media, state, decide, onDetails }: {
+  token: string; canEditCaption: boolean; it: PortalData["items"][number]; position: number; total: number; media: Record<string, string>;
   state: "approved" | "rejected" | "pending" | "none";
   decide: (it: PortalData["items"][number], d: Draft) => Promise<boolean>; onDetails: () => void;
 }) {
@@ -546,7 +546,7 @@ function VideoRow({ it, position, total, media, state, decide, onDetails }: {
           <summary className="cursor-pointer py-1 font-semibold">Ver {cover?.version && caption?.version ? "capa e legenda" : cover?.version ? "capa" : "legenda"}</summary>
           <div className="mt-2 space-y-3 pb-1">
             {cover?.version && <div className="max-w-[12rem]"><MediaCard d={cover} aspect="4:5" media={media} crop /></div>}
-            {caption?.version && <CaptionCard d={caption} />}
+            {caption?.version && <CaptionCard key={caption.version?.id} token={token} canEdit={canEditCaption} d={caption} />}
           </div>
         </details>
       )}
@@ -632,16 +632,34 @@ function Brand({ data, media }: { data: PortalData; media: Record<string, string
   );
 }
 
-function CaptionCard({ d }: { d: PortalDeliverable }) {
+function CaptionCard({ token, canEdit, d }: { token?: string; canEdit?: boolean; d: PortalDeliverable }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(d.version?.text ?? "");
+  const [busy, start] = useTransition();
   const toast = useToast();
   const v = d.version;
   if (!v) return <Pending d={d} />;
-  if (!v.text && v.external_url) return <LinkEmbed url={v.external_url} audience="client" />;
+
   return (
     <div className="max-w-2xl rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      {token && editing && <Dialog open title="Editar legenda" onClose={() => { if (!busy) setEditing(false); }}
+        footer={<><Button disabled={busy} onClick={() => setEditing(false)}>Cancelar</Button>
+          <Button variant="primary" disabled={busy || !draft.trim() || draft.trim() === v.text}
+            onClick={() => start(async () => {
+              const result = await editCaptionAction(token, v.id, draft);
+              if (!result.ok) { toast.error(result.error); return; }
+              setEditing(false);
+              toast.success("Legenda salva no post.");
+              router.refresh();
+            })}>{busy ? "Salvando…" : "Salvar legenda"}</Button></>}>
+        <Textarea aria-label="Legenda do post" autoFocus rows={6} maxLength={20000} value={draft} onChange={e => setDraft(e.target.value)} />
+      </Dialog>}
+      {!v.text && v.external_url && <LinkEmbed url={v.external_url} audience="client" />}
+      {token && canEdit && v.decidable && ["pending","approved"].includes(v.status) && <Button size="sm" className="mb-2" onClick={() => { setDraft(v.text ?? ""); setEditing(true); }}>Editar legenda</Button>}
       <p className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-relaxed">{v.text}</p>
-      <button type="button" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-fg"
-        onClick={() => navigator.clipboard.writeText(v.text ?? "").then(() => toast.success("Texto copiado."))}><Copy className="size-3.5" /> Copiar texto</button>
+      {v.text && <button type="button" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-fg"
+        onClick={() => navigator.clipboard.writeText(v.text ?? "").then(() => toast.success("Texto copiado."))}><Copy className="size-3.5" /> Copiar texto</button>}
     </div>
   );
 }

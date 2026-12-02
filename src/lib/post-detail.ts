@@ -15,7 +15,7 @@ export async function loadPostDetail(ws: string, id: string, members: Map<string
   const content = c as unknown as ContentRow & { briefing: string | null; objective: string | null; work_status: string; editor_id: string | null };
 
   const [{ data: dels }, { data: responses }, { data: comments }, { data: assignees }, { data: tasks }] = await Promise.all([
-    sb.from("deliverables").select(`id, kind, title, required, client_facing, approval_status, current_version_id, assignee_id, responsible_role_key, position,
+    sb.from("deliverables").select(`*,
       deliverable_versions!deliverable_versions_workspace_id_deliverable_id_fkey(id, version_number, text_content, external_url, status, change_reason, created_at, released_at, author_id,
         deliverable_version_assets(position, file_assets(${assetSelect})))`).eq("content_id", id).order("position"),
     sb.from("approval_responses").select("version_id, decision, comment, reviewer_name, created_at").eq("content_id", id).order("created_at", { ascending: false }),
@@ -49,7 +49,7 @@ export async function loadPostDetail(ws: string, id: string, members: Map<string
 
   const isPerson = content.editor_id === me || assigneeIds.includes(me);
   const managerItems = deliverables.map((d) => ({
-    id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, clientFacing: d.client_facing,
+    id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, skipped: d.skipped, clientFacing: d.client_facing,
     versions: d.deliverable_versions.length, current: d.deliverable_versions[0]?.version_number ?? 0,
     canUpload: can.manage || isPerson || d.assignee_id === me || taskRows.some((t) => t.deliverable_id === d.id && t.assignee_id === me && !["done", "cancelled"].includes(t.status)),
     previousSlides: d.kind === "carousel" ? [...(d.deliverable_versions.find(v => v.id === d.current_version_id)?.deliverable_version_assets ?? [])]

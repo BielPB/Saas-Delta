@@ -264,3 +264,12 @@ export async function assetPath(id: string) {
   const { data } = await sb.from("file_assets").select("storage_path").eq("id", id).eq("workspace_id", ctx.workspace.id).maybeSingle();
   return (data?.storage_path as string | undefined) ?? null;
 }
+
+export async function setDeliverablesSkipped(content: string, items: string[], skip: boolean): Promise<ActionResult> {
+  await getContext();
+  const sb = await createClient();
+  const { error } = await sb.rpc("set_deliverables_skipped", { p_content: content, p_items: items, p_skip: skip });
+  if (error) return fail(error);
+  revalidatePath(`/app/conteudos/${content}`);
+  return { ok: true, message: skip ? "Marcado como feito fora do sistema." : "Item obrigatório novamente." };
+}

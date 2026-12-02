@@ -58,7 +58,7 @@ export interface VersionRow {
   deliverable_version_assets: Array<{ position: number; file_assets: AssetRow }>;
 }
 export interface DeliverableRow {
-  id: string; kind: DeliverableKind; title: string; required: boolean; client_facing: boolean; approval_status: VersionStatus;
+  id: string; kind: DeliverableKind; title: string; required: boolean; skipped: boolean; client_facing: boolean; approval_status: VersionStatus;
   current_version_id: string | null; assignee_id: string | null; responsible_role_key: string | null; position: number;
   deliverable_versions: VersionRow[];
 }

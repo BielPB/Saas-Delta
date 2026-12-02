@@ -56,3 +56,12 @@ export async function finalizeAction(token: string, reviewer: string | null): Pr
   if (error) return { ok: false, error: friendlyError(error) };
   return { ok: true, data: data as never };
 }
+
+export async function editCaptionAction(token: string, version: string, text: string): Promise<R> {
+  const s = await session(token);
+  if (!s) return { ok: false, error: friendlyError("session_invalid") };
+  if (!text.trim() || text.length > 20000) return { ok: false, error: "Use de 1 a 20.000 caracteres na legenda." };
+  if (!(await throttle("portal_write", 240, 300))) return { ok: false, error: "Aguarde um instante e tente novamente." };
+  const { error } = await portalRpc().rpc("portal_edit_caption", { p_token: token, p_session: s, p_version: version, p_text: text });
+  return error ? { ok: false, error: friendlyError(error) } : { ok: true };
+}

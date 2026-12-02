@@ -30,7 +30,7 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
   const content = c as unknown as ContentRow & { objective: string | null; description: string | null; briefing: string | null; script: string | null; publish_override_reason: string | null };
 
   const [{ data: dels }, { data: tasks }, { data: responses }, { data: comments }, { data: activity }, { data: revisions }, { data: assignees }, members, { data: services }, {data: social}] = await Promise.all([
-    sb.from("deliverables").select(`id, kind, title, required, client_facing, approval_status, current_version_id, assignee_id, responsible_role_key, position,
+    sb.from("deliverables").select(`*,
       deliverable_versions!deliverable_versions_workspace_id_deliverable_id_fkey(id, version_number, text_content, external_url, status, change_reason, created_at, released_at, author_id,
         deliverable_version_assets(position, file_assets(${assetSelect})))`).eq("content_id", id).order("position"),
     sb.from("tasks").select(taskSelect).eq("content_id", id).order("created_at"),
@@ -168,7 +168,7 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
             <DeliverablesManager bare contentId={id} workspaceId={ctx.workspace.id} clientId={content.client_id} serviceId={content.service_id}
               canInvalidate={ctx.can("approvals.invalidate")} me={ctx.user.id}
               deliverables={deliverables.map((d) => ({
-                id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, clientFacing: d.client_facing,
+                id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, skipped: d.skipped, clientFacing: d.client_facing,
                 versions: d.deliverable_versions.length, current: d.deliverable_versions[0]?.version_number ?? 0,
                 canUpload: canManage || d.assignee_id === ctx.user.id || taskRows.some((t) => t.deliverable_id === d.id && t.assignee_id === ctx.user.id && !["done", "cancelled"].includes(t.status)),
                 previousSlides: d.kind === "carousel" ? [...(d.deliverable_versions.find(v => v.id === d.current_version_id)?.deliverable_version_assets ?? [])]

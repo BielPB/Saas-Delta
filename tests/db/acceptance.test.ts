@@ -715,3 +715,43 @@ it("cria um só post com fotos locais ou do Drive na ordem selecionada", async (
     }
   });
 });
+
+it("permite pular obrigatórios sem criar versões e desfazer a dispensa", async () => {
+  const post = await createReels(a, "Entrega externa");
+  const caption = await deliverableOf(post, "caption");
+  const cover = await deliverableOf(post, "cover");
+  await as(a.manager, async q => {
+    await rpc(q, "set_deliverables_skipped", [post, [caption.id, cover.id], true]);
+    const rows = await q("select required, skipped, current_version_id from deliverables where id=any($1::uuid[])", [[caption.id, cover.id]]);
+    expect(rows).toEqual(Array(2).fill({ required: false, skipped: true, current_version_id: null }));
+    await rpc(q, "set_deliverables_skipped", [post, [cover.id], false]);
+    await rpc(q, "add_deliverable_version", [caption.id, "Legenda posterior", [], null, null]);
+    expect(await q("select required, skipped from deliverables where id=any($1::uuid[])", [[caption.id, cover.id]]))
+      .toEqual(Array(2).fill({ required: true, skipped: false }));
+  });
+  await as(a.manager, async q => {
+    const pending = await q("select id from deliverables where content_id=$1 and required and current_version_id is null", [post]);
+    await rpc(q, "set_deliverables_skipped", [post, pending.map(d => d.id), true]);
+    await rpc(q, "submit_for_approval", [post]);
+  });
+  const batch = await sendBatch([post]);
+  const { session } = await openPortal(batch.token);
+  const visible = (await portalGet(batch.token, session!)).items[0].deliverables;
+  expect(visible.some(d => d.deliverable_id === cover.id)).toBe(false);
+  expect(visible.find(d => d.deliverable_id === caption.id)?.version?.decidable).toBe(true);
+});
+
+it("edita a legenda liberada pelo portal, preserva o histórico e rejeita edições desatualizadas", async () => {
+  const post = await createReels(a, "Legenda revisada");
+  await produceAll(a, post);
+  const batch = await sendBatch([post]);
+  const { session } = await openPortal(batch.token);
+  const caption = await deliverableOf(post, "caption");
+  const edit = (version: string) => asAnon(q => rpc<string>(q, "portal_edit_caption", [batch.token, session, version, "Texto do cliente"]));
+  await expectDbError(edit((await deliverableOf(post, "video")).current_version_id!), "not_found");
+  const next = await edit(caption.current_version_id!);
+  expect(next).toBe((await deliverableOf(post, "caption")).current_version_id);
+  await expectDbError(edit(caption.current_version_id!), "stale_version");
+  const portal = await portalGet(batch.token, session!);
+  expect(portal.items[0].deliverables.find(d => d.kind === "caption")?.version).toMatchObject({id: next, text: "Texto do cliente", decidable: true});
+});
