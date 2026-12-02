@@ -17,20 +17,22 @@ const refresh = (clientId?: string, contentId?: string) => {
 };
 
 /** Quick create from the client grid: no task template (simple workflow), only the format's deliverables. */
-export async function createPost(input: { clientId: string; formatId: string; title: string; plannedAt?: string | null; serviceId?: string | null; stage?: WorkStatus }): Promise<ActionResult<{ id: string }>> {
+export async function createPost(input: { clientId: string; formatId: string; title: string; plannedAt?: string | null; serviceId?: string | null; stage?: WorkStatus; slides?: string[]; driveSlides?: Array<{id:string; name:string}> }): Promise<ActionResult<{ id: string }>> {
   const ctx = await getContext();
   if (!isUuid(input.clientId) || !isUuid(input.formatId)) return fail("Escolha o formato.");
   const title = input.title.trim().slice(0, 200);
   if (!title) return fail("Dê um título ao post.");
   const sb = await createClient();
-  const { data, error } = await sb.rpc("create_content", {
-    p_ws: ctx.workspace.id, p_client: input.clientId, p_format: input.formatId, p_title: title,
-    p_fields: {
+  const fields = {
+
       service_id: input.serviceId && isUuid(input.serviceId) ? input.serviceId : "",
       planned_publish_at: input.plannedAt ? fromLocalInput(input.plannedAt, ctx.workspace.timezone) : null,
-    },
-    p_assignees: {},
-  });
+  };
+  const args = { p_ws:ctx.workspace.id, p_client:input.clientId, p_format:input.formatId, p_title:title, p_fields:fields };
+  const { data, error } = input.slides?.length || input.driveSlides?.length
+    ? await sb.rpc("create_carousel_post", { ...args, p_assets:input.slides ?? [], p_drive:input.driveSlides ?? [] })
+    : await sb.rpc("create_content", { ...args, p_assignees:{} });
+  if (error?.code === "PGRST202") return fail("Aplique a atualização de carrosséis no Supabase antes de criar o post.");
   if (error) return fail(error);
   if (input.stage && input.stage !== "script" && isWorkStatus(input.stage)) {
     await sb.rpc("set_work_status", { p_content: data as string, p_status: input.stage }); // starts directly in Gravação, Edição…

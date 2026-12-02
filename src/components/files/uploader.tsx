@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as tus from "tus-js-client";
 import { FileUp, Loader2, Pause, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ async function probe(file: File): Promise<{ width?: number; height?: number; dur
  * Resumable upload (TUS) straight to Supabase Storage with the user's JWT.
  * Interrupted uploads resume from the last 6 MB chunk (tus fingerprint).
  */
-export function Uploader({ workspaceId, clientId, serviceId, category, accept = "any", multiple, onUploaded, compact }: {
+export function Uploader({ workspaceId, clientId, serviceId, category, accept = "any", multiple, onUploaded, onBusyChange, compact }: {
   workspaceId: string;
   clientId: string | null;
   serviceId?: string | null;
@@ -61,6 +61,7 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
   accept?: "video" | "image" | "any";
   multiple?: boolean;
   onUploaded: (assetIds: string[]) => void;
+  onBusyChange?: (busy: boolean) => void;
   compact?: boolean;
 }) {
   const [items, setItems] = useState<Item[]>([]);
@@ -69,12 +70,15 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
   const done = useRef<string[]>([]);
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
-  const finishIfAll = useCallback((list: Item[]) => {
-    if (list.length && list.every((x) => x.status === "done" || x.status === "error")) {
-      const ids = list.filter((x) => x.assetId).map((x) => x.assetId!);
-      if (ids.length) onUploaded(ids);
-    }
-  }, [onUploaded]);
+  useEffect(() => {
+    const busy = items.some(x => x.status !== "done" && x.status !== "error");
+    onBusyChange?.(busy || items.some(x => x.status === "error"));
+    if (busy) return;
+    const ids = [...new Set(items.flatMap(x => x.assetId ? [x.assetId] : []))];
+    if (ids.join() === done.current.join()) return;
+    done.current = ids;
+    if (ids.length) onUploaded(ids);
+  }, [items, onUploaded, onBusyChange]);
 
   const start = useCallback(async (item: Item) => {
     const sb = getBrowserClient();
@@ -104,8 +108,7 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
           width: meta.width ?? null, height: meta.height ?? null, duration: meta.duration ?? null,
         });
         if (r.ok && r.data) {
-          done.current.push(r.data.id);
-          setItems((xs) => { const next = xs.map((x) => (x.key === item.key ? { ...x, status: "done" as const, progress: 100, assetId: r.data!.id } : x)); finishIfAll(next); return next; });
+          patch(item.key, {status:"done", progress:100, assetId:r.data.id});
         } else patch(item.key, { status: "error", error: r.ok ? "Erro ao registrar arquivo." : r.error });
       },
     });
@@ -113,23 +116,23 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
     if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
     patch(item.key, { upload, status: "uploading" });
     upload.start();
-  }, [workspaceId, clientId, serviceId, category, finishIfAll]);
+  }, [workspaceId, clientId, serviceId, category]);
 
   const addFiles = async (files: FileList | File[]) => {
     const list = Array.from(files).slice(0, multiple ? 30 : 1);
     const allowed = ACCEPT[accept].split(",");
-    for (const file of list) {
-      const key = `${file.name}-${file.size}-${file.lastModified}`;
+    const batch = list.map(file => ({key:crypto.randomUUID(), file, progress:0, status:"checking" as const}));
+    setItems(xs => [...xs, ...batch]);
+    for (const item of batch) {
+      const { file, key } = item;
       if (!allowed.includes(file.type)) {
-        setItems((xs) => [...xs, { key, file, progress: 0, status: "error", error: "Formato não aceito." }]);
+        patch(key, {status:"error", error:"Formato não aceito."});
         continue;
       }
       if (file.size > MAX_UPLOAD_BYTES) {
-        setItems((xs) => [...xs, { key, file, progress: 0, status: "error", error: `${bytes(file.size)}: o limite é ${bytes(MAX_UPLOAD_BYTES)}. Envie pelo Google Drive e cole o link.` }]);
+        patch(key, {status:"error", error:`O limite é ${bytes(MAX_UPLOAD_BYTES)} por arquivo.`});
         continue;
       }
-      const item: Item = { key, file, progress: 0, status: "checking" };
-      setItems((xs) => [...xs.filter((x) => x.key !== key), item]);
       const dup = await findDuplicate(clientId, file.name, file.size);
       if (dup) patch(key, { status: "duplicate", duplicateOf: dup });
       else void start(item);
@@ -154,11 +157,14 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
       </div>
       {items.length > 0 && (
         <ul className="space-y-1.5" aria-live="polite">
-          {items.map((it) => (
+          {items.map((it, index) => (
             <li key={it.key} className="rounded-md border border-border px-3 py-2">
               <div className="flex items-center gap-2 text-[13px]">
                 <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal" title={it.file.name}>{it.file.name}</span>
                 <span className="tabular shrink-0 text-xs text-muted">{bytes(it.file.size)}</span>
+                {category === "carousel" && index > 0 && <Button size="icon-sm" variant="ghost" aria-label={`Mover foto ${index + 1} para cima`} onClick={() => setItems(xs => {
+                  const next = [...xs]; [next[index-1],next[index]] = [next[index],next[index-1]]; return next;
+                })}>↑</Button>}
                 {it.status === "uploading" && <Button size="icon-sm" variant="ghost" aria-label="Pausar" onClick={() => { it.upload?.abort(); patch(it.key, { status: "paused" }); }}><Pause /></Button>}
                 {(it.status === "paused" || (it.status === "error" && it.upload)) && <Button size="icon-sm" variant="ghost" aria-label="Retomar" onClick={() => { it.upload?.start(); patch(it.key, { status: "uploading", error: undefined }); }}><Play /></Button>}
                 {it.status !== "done" && <Button size="icon-sm" variant="ghost" aria-label="Cancelar envio" onClick={() => { it.upload?.abort(true); setItems((xs) => xs.filter((x) => x.key !== it.key)); }}><X /></Button>}
@@ -172,7 +178,7 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
               {it.status === "duplicate" && it.duplicateOf && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   <span className="text-[var(--tone-warning-fg)]">Já existe um arquivo idêntico (mesmo nome e tamanho).</span>
-                  <Button size="sm" onClick={() => { patch(it.key, { status: "done", progress: 100, assetId: it.duplicateOf!.id }); onUploaded([it.duplicateOf!.id]); }}>Usar existente</Button>
+                  <Button size="sm" onClick={() => { patch(it.key, { status: "done", progress: 100, assetId: it.duplicateOf!.id }); }}>Usar existente</Button>
                   <Button size="sm" variant="ghost" onClick={() => void start(it)}>Enviar mesmo assim</Button>
                 </div>
               )}

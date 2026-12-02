@@ -1,4 +1,5 @@
 "use client";
+import { Uploader } from "@/components/files/uploader";
 import { VideoThumbnail } from "@/components/content/video-thumbnail";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,8 +36,8 @@ export function StatusPill({ s, className }: { s: PostStatusKey; className?: str
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", toneCls[m.tone], className)}>{m.label}</span>;
 }
 
-export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, services, canCreate, canDelete, defaultDate, video }: {
-  posts: GridPost[]; hrefFor: Record<string, string>; baseHref: string; label: string; clientId: string;
+export function PostGrid({ workspaceId, posts, hrefFor, baseHref, label, clientId, formats, services, canCreate, canDelete, defaultDate, video }: {
+  workspaceId:string; posts: GridPost[]; hrefFor: Record<string, string>; baseHref: string; label: string; clientId: string;
   formats: Array<{ id: string; name: string; key: string }>; services: Array<{ id: string; name: string }>;
   canDelete: boolean; canCreate: boolean; defaultDate: string;
   /** "Link dos vídeos" (needs approvals.manage). */
@@ -191,24 +192,28 @@ export function PostGrid({ posts, hrefFor, baseHref, label, clientId, formats, s
         footer={<><Button disabled={deleting} onClick={() => setRemoving(null)}>Cancelar</Button>
           <Button variant="danger" disabled={deleting} onClick={confirmDelete}>{deleting ? "Excluindo…" : "Excluir post"}</Button></>}><p className="text-sm text-muted">Você pode recuperar o post na Lixeira do cliente.</p></Dialog>}
       {bulk && <BulkVideoDialog clientId={clientId} posts={label === "Posts"} formats={label === "Posts" ? formats : videoFormats} services={services} defaultDate={defaultDate} onClose={() => setBulk(false)} />}
-      {creating && <NewPostDialog clientId={clientId} formats={formats} services={services} defaultDate={defaultDate} onClose={() => setCreating(false)} hrefBase={baseHref} />}
+      {creating && <NewPostDialog workspaceId={workspaceId} clientId={clientId} formats={formats} services={services} defaultDate={defaultDate} onClose={() => setCreating(false)} hrefBase={baseHref} />}
     </section>
   );
 }
 
-function NewPostDialog({ clientId, formats, services, defaultDate, onClose, hrefBase }: {
-  clientId: string; formats: Array<{ id: string; name: string; key: string }>; services: Array<{ id: string; name: string }>;
+function NewPostDialog({ workspaceId, clientId, formats, services, defaultDate, onClose, hrefBase }: {
+  workspaceId:string; clientId: string; formats: Array<{ id: string; name: string; key: string }>; services: Array<{ id: string; name: string }>;
   defaultDate: string; onClose: () => void; hrefBase: string;
 }) {
   const [title, setTitle] = useState("");
   const [format, setFormat] = useState(formats[0]?.id ?? "");
   const [date, setDate] = useState(defaultDate);
   const [service, setService] = useState("");
+  const [slides,setSlides] = useState<string[]>([]);
+  const [busy,setBusy] = useState(false);
+  const carousel = formats.find(f => f.id === format)?.key === "carousel";
   const [pending, start] = useTransition();
   const toast = useToast();
   const router = useRouter();
   const submit = () => start(async () => {
-    const r = await createPost({ clientId, formatId: format, title, plannedAt: date || null, serviceId: service || null });
+    if (pending || (carousel && busy)) return;
+    const r = await createPost({ slides:carousel ? slides : [], clientId, formatId: format, title, plannedAt: date || null, serviceId: service || null });
     if (!r.ok) { toast.error(r.error); return; }
     toast.success(r.message ?? "Criado.");
     onClose();
@@ -216,14 +221,14 @@ function NewPostDialog({ clientId, formats, services, defaultDate, onClose, href
   });
   return (
     <Dialog open onClose={onClose} size="sm" title="Novo post" description="Só o essencial. O resto você completa no post."
-      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" disabled={pending || !title.trim() || !format} onClick={submit}>Criar post</Button></>}>
+      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" disabled={pending || (carousel && busy) || !title.trim() || !format} onClick={submit}>Criar post</Button></>}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="block text-[13px] font-medium">Título
           <Input className="mt-1" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: 5 mitos sobre o laser" />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-[13px] font-medium">Formato
-            <Select className="mt-1" value={format} onChange={(e) => setFormat(e.target.value)}>
+            <Select className="mt-1" value={format} onChange={(e) => { setFormat(e.target.value); setSlides([]); setBusy(false); }}>
               {formats.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </Select>
           </label>
@@ -231,6 +236,10 @@ function NewPostDialog({ clientId, formats, services, defaultDate, onClose, href
             <Input className="mt-1" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
+        {carousel && <fieldset><legend className="mb-2 text-sm font-medium">Fotos do carrossel</legend>
+          <Uploader workspaceId={workspaceId} clientId={clientId} category="carousel" accept="image" multiple compact onBusyChange={setBusy} onUploaded={setSlides} />
+          <p className="mt-1 text-xs text-muted">Selecione as fotos na ordem dos slides. Todas entram no mesmo post.</p>
+        </fieldset>}
         {services.length > 0 && (
           <label className="block text-[13px] font-medium">Subdivisão
             <Select className="mt-1" value={service} onChange={(e) => setService(e.target.value)}>

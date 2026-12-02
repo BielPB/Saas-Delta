@@ -51,6 +51,8 @@ export async function loadPostDetail(ws: string, id: string, members: Map<string
     id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, clientFacing: d.client_facing,
     versions: d.deliverable_versions.length, current: d.deliverable_versions[0]?.version_number ?? 0,
     canUpload: can.manage || isPerson || d.assignee_id === me || taskRows.some((t) => t.deliverable_id === d.id && t.assignee_id === me && !["done", "cancelled"].includes(t.status)),
+    previousSlides: d.kind === "carousel" ? [...(d.deliverable_versions.find(v => v.id === d.current_version_id)?.deliverable_version_assets ?? [])]
+      .sort((a,b) => a.position-b.position).map(a => a.file_assets.id) : [],
     lastText: d.deliverable_versions[0]?.text_content ?? null,
   }));
   const missing = deliverables.filter((d) => d.required && !d.current_version_id).map((d) => d.title);

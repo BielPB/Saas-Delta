@@ -170,6 +170,8 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
                 id: d.id, kind: d.kind, title: d.title, approval: d.approval_status, required: d.required, clientFacing: d.client_facing,
                 versions: d.deliverable_versions.length, current: d.deliverable_versions[0]?.version_number ?? 0,
                 canUpload: canManage || d.assignee_id === ctx.user.id || taskRows.some((t) => t.deliverable_id === d.id && t.assignee_id === ctx.user.id && !["done", "cancelled"].includes(t.status)),
+                previousSlides: d.kind === "carousel" ? [...(d.deliverable_versions.find(v => v.id === d.current_version_id)?.deliverable_version_assets ?? [])]
+                  .sort((a, b) => a.position - b.position).map(a => a.file_assets.id) : [],
                 lastText: d.deliverable_versions[0]?.text_content ?? null,
               }))} />
           </Collapsible>

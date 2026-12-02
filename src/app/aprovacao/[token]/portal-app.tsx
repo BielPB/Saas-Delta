@@ -11,7 +11,7 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LinkEmbed } from "@/components/content/link-embed";
 import { ReviewPlayer } from "./review-player";
-import { linkThumbnail } from "@/lib/media-link";
+import { driveSlideImage, linkThumbnail } from "@/lib/media-link";
 import { bulkApproveAction, finalizeAction, respondAction } from "./actions";
 
 const kindLabel: Record<string, string> = { video: "Vídeo", cover: "Capa", caption: "Legenda", image: "Arte", carousel: "Carrossel", other: "Material" };
@@ -665,7 +665,7 @@ function MediaCard({ d, aspect, media, crop, priority = false }: { priority?: bo
       : <CaptionCard d={d} />;
   }
   const a = assets[Math.min(i, assets.length - 1)];
-  const url = a.provider === "supabase" ? media[a.preview_path ?? a.path ?? ""] : undefined;
+  const url = a.provider === "supabase" ? media[a.preview_path ?? a.path ?? ""] : d.kind === "carousel" ? driveSlideImage(a.drive_file_id) : undefined;
   const r = !crop && a.width && a.height ? `${a.width} / ${a.height}` : ratio(d.kind === "cover" ? "4:5" : aspect);
   return (
     <div>
@@ -688,7 +688,7 @@ function MediaCard({ d, aspect, media, crop, priority = false }: { priority?: bo
           </div>
           <ul className="mt-2 flex flex-wrap justify-center gap-2 pb-1" aria-label="Todas as imagens">
             {assets.map((x, n) => {
-              const thumb = x.provider === "supabase" ? media[x.thumbnail_path ?? x.preview_path ?? x.path ?? ""] : undefined;
+              const thumb = x.provider === "supabase" ? media[x.thumbnail_path ?? x.preview_path ?? x.path ?? ""] : d.kind === "carousel" ? driveSlideImage(x.drive_file_id, 160) : undefined;
               return (
                 <li key={x.id ?? n}>
                   <button type="button" onClick={() => setI(n)} aria-label={`Ver ${n + 1} de ${assets.length}`} aria-current={n === i}

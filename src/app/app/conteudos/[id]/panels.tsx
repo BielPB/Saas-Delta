@@ -71,7 +71,7 @@ export function ContentActions({ content, can, clientId }: {
   );
 }
 
-export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null }
+export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null; previousSlides?: string[] }
 
 export function DeliverablesManager({ contentId, workspaceId, clientId, serviceId, deliverables, canInvalidate, bare }: {
   contentId: string; workspaceId: string; clientId: string; serviceId: string | null; deliverables: DeliverableItem[]; canInvalidate: boolean; me: string;
@@ -130,6 +130,8 @@ function VersionDialog({ item, contentId, workspaceId, clientId, serviceId, onCl
   const [text, setText] = useState(item.lastText ?? "");
   const [url, setUrl] = useState("");
   const [reason, setReason] = useState("");
+  const [keepSlides, setKeepSlides] = useState(true);
+  const [uploadBusy, setUploadBusy] = useState(false);
   const [assets, setAssets] = useState<string[]>([]);
   const { pending, run } = useRun();
   const needsReason = item.approval === "approved";
@@ -139,8 +141,8 @@ function VersionDialog({ item, contentId, workspaceId, clientId, serviceId, onCl
     <Dialog open onClose={onClose} size="lg" title={`${item.versions ? "Nova versão" : "Enviar"}: ${item.title}`}
       description={item.versions ? `Será a V${item.current + 1}. A V${item.current} fica preservada no histórico.` : undefined}
       footer={<><Button onClick={onClose}>Cancelar</Button>
-        <Button variant="primary" disabled={pending || !ready || (needsReason && reason.trim().length < 3)}
-          onClick={() => run(() => addVersion({ deliverable: item.id, content: contentId, text: isText ? text : null, assets, url: url || null, reason: reason || null }), onClose)}>
+        <Button variant="primary" disabled={pending || uploadBusy || !ready || (needsReason && reason.trim().length < 3)}
+          onClick={() => run(() => addVersion({ deliverable: item.id, content: contentId, text: isText ? text : null, assets: keepSlides && assets.length ? [...new Set([...(item.previousSlides ?? []), ...assets])] : assets, url: url || null, reason: reason || null }), onClose)}>
           Salvar versão</Button></>}>
       <div className="space-y-4">
         {isText ? (
@@ -150,9 +152,13 @@ function VersionDialog({ item, contentId, workspaceId, clientId, serviceId, onCl
           </label>
         ) : (
           <>
+            {Boolean(item.previousSlides?.length) && <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={keepSlides} onChange={e => setKeepSlides(e.target.checked)} />
+              Manter os {item.previousSlides!.length} slides atuais antes das novas fotos
+            </label>}
             <Uploader workspaceId={workspaceId} clientId={clientId} serviceId={serviceId} category={category as never}
               accept={item.kind === "raw_footage" || item.kind === "video" ? "video" : item.kind === "cover" || item.kind === "image" || item.kind === "carousel" ? "image" : "any"}
-              multiple={["carousel", "image", "raw_footage"].includes(item.kind)} onUploaded={(ids) => setAssets((a) => [...new Set([...a, ...ids])])} />
+              multiple={["carousel", "image", "raw_footage"].includes(item.kind)} onBusyChange={setUploadBusy} onUploaded={ids => setAssets([...new Set(ids)])} />
             {["carousel", "image", "raw_footage"].includes(item.kind) && (
               <p className="text-xs text-muted">
                 {assets.length > 0 ? `${assets.length} arquivo(s) nesta versão, na ordem de envio. ` : ""}

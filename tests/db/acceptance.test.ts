@@ -699,3 +699,19 @@ it("mostra o título do lote na prévia pública somente para links ativos sem P
   expect(await label(batch.token)).toBeNull();
   expect(await art(batch.token)).toBeNull();
 });
+
+it("cria um só post com fotos locais ou do Drive na ordem selecionada", async () => {
+  const first = await uploadAsset(a.manager,a.ws,a.clientA,"foto-a.jpg","image/jpeg","carousel");
+  const second = await uploadAsset(a.manager,a.ws,a.clientA,"foto-b.jpg","image/jpeg","carousel");
+  await as(a.manager,async q => {
+    const [fmt] = await q("select id from content_formats where workspace_id=$1 and key='carousel'",[a.ws]);
+    for (const [ids,drive,names] of [
+      [[second,first],[],["foto-b.jpg","foto-a.jpg"]],
+      [[],[{id:"drive_slide_b",name:"Slide B"},{id:"drive_slide_a",name:"Slide A"}],["Slide B","Slide A"]],
+    ] as const) {
+      const post = await rpc(q,"create_carousel_post",[a.ws,a.clientA,fmt.id,"Carrossel único",{},ids,JSON.stringify(drive)]);
+      const slides = await q("select a.name from deliverables d join deliverable_version_assets va on va.version_id=d.current_version_id join file_assets a on a.id=va.asset_id where d.content_id=$1 order by va.position",[post]);
+      expect(slides.map(s => s.name)).toEqual(names);
+    }
+  });
+});

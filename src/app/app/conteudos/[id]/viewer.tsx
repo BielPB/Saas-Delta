@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/overlay";
 import { deliverableKind, versionStatus, type DeliverableKind, type VersionStatus } from "@/lib/domain";
 import { relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { driveSlideImage } from "@/lib/media-link";
 import { LinkEmbed } from "@/components/content/link-embed";
 
 export interface ViewerAsset {
@@ -25,11 +26,12 @@ export interface ViewerDeliverable {
 const ratioOf = (a: string) => (a === "16:9" ? "16 / 9" : a === "1:1" ? "1 / 1" : a === "4:5" ? "4 / 5" : "9 / 16");
 
 /** Media stage: keeps the original proportion (object-contain), never crops or stretches. */
-function Stage({ asset, aspect }: { asset: ViewerAsset; aspect: string }) {
+function Stage({ asset, aspect, carousel }: { asset: ViewerAsset; aspect: string; carousel?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const ratio = asset.width && asset.height ? `${asset.width} / ${asset.height}` : ratioOf(aspect);
   const fullscreen = () => box.current?.requestFullscreen?.();
-  if (asset.provider === "drive" || !asset.url) {
+  const url = carousel && asset.provider === "drive" ? driveSlideImage(asset.driveId) : asset.url;
+  if (!url) {
     return (
       <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-md bg-surface-2 p-6 text-center">
         <p className="text-sm font-medium">{asset.name}</p>
@@ -48,12 +50,12 @@ function Stage({ asset, aspect }: { asset: ViewerAsset; aspect: string }) {
     <div ref={box} className="group relative mx-auto flex max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-md bg-black"
       style={{ aspectRatio: ratio, maxWidth: `calc(70vh * (${ratio}))` }}>
       {asset.mime?.startsWith("video/") ? (
-        <video key={asset.url} src={asset.url} poster={asset.poster ?? undefined} controls playsInline preload="metadata" className="size-full object-contain">
+        <video key={url} src={url} poster={asset.poster ?? undefined} controls playsInline preload="metadata" className="size-full object-contain">
           <track kind="captions" />
         </video>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- signed private URL, must not enter a shared optimizer cache
-        <img src={asset.url} alt={asset.name} className="size-full object-contain" />
+        <img src={url} alt={asset.name} className="size-full object-contain" />
       )}
       <Button size="icon-sm" variant="secondary" className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-90" onClick={fullscreen} aria-label="Tela cheia"><Maximize2 /></Button>
     </div>
@@ -105,7 +107,7 @@ export function ContentViewer({ deliverables, aspect }: { deliverables: ViewerDe
           </div>
         ) : v.assets.length > 1 ? (
           <div>
-            <Stage asset={v.assets[slide]} aspect={aspect} />
+            <Stage carousel={d.kind === "carousel"} asset={v.assets[slide]} aspect={aspect} />
             <div className="mt-2 flex items-center justify-center gap-2">
               <Button size="icon-sm" onClick={() => setSlide((s) => Math.max(0, s - 1))} disabled={slide === 0} aria-label="Slide anterior"><ChevronLeft /></Button>
               <span className="tabular text-xs text-muted" aria-live="polite">Slide {slide + 1} de {v.assets.length}</span>
@@ -117,14 +119,14 @@ export function ContentViewer({ deliverables, aspect }: { deliverables: ViewerDe
                   <button type="button" onClick={() => setSlide(i)} aria-label={`Slide ${i + 1}`} aria-current={i === slide}
                     className={cn("block w-12 overflow-hidden rounded-sm border-2 border-transparent", i === slide && "border-fg")} style={{ aspectRatio: ratioOf(aspect) }}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL */}
-                    {a.url ? <img src={a.url} alt="" className="size-full object-cover" /> : <span className="block size-full bg-surface-2" />}
+                    {(a.url || (d.kind === "carousel" && a.driveId)) ? <img src={a.url || driveSlideImage(a.driveId,160)} alt="" className="size-full object-cover" /> : <span className="block size-full bg-surface-2" />}
                   </button>
                 </li>
               ))}
             </ul>
           </div>
         ) : v.assets[0] ? (
-          <Stage asset={v.assets[0]} aspect={aspect} />
+          <Stage carousel={d.kind === "carousel"} asset={v.assets[0]} aspect={aspect} />
         ) : v.url ? (
           <LinkEmbed url={v.url} aspect={d.kind === "cover" ? "4:5" : aspect} />
         ) : null}

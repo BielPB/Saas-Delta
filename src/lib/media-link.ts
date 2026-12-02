@@ -61,3 +61,8 @@ export function driveStreamUrl(fileId: string, apiKey: string | undefined): stri
   if (!key || !ID.test(fileId)) return null;
   return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(key)}`;
 }
+
+/** Public image rendition for an ordered Drive slide, without streaming its bytes through the CRM. */
+export function driveSlideImage(id: string | null, size = 1600) {
+  return id && ID.test(id) ? `https://drive.google.com/thumbnail?id=${id}&sz=w${size}` : undefined;
+}
