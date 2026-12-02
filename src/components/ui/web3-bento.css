@@ -140,7 +140,7 @@
 
 .delta-bento-hero > header {
   display:grid;
-  grid-template-columns:minmax(0, 3fr) minmax(0, 2fr) minmax(8rem, 1fr);
+  grid-template-columns:minmax(0, 1fr) clamp(4rem, 12cqi, 8rem) minmax(8rem, 11rem);
   grid-template-areas:"greeting mark metric";
   align-items:center;
   gap:clamp(12px, 2cqi, 28px);
@@ -158,7 +158,7 @@
 @container (max-width: 35rem) {
   .delta-bento-hero > header {
     grid-template-columns:minmax(0, 1fr) clamp(42px, 14cqi, 70px);
-    grid-template-areas:"greeting mark" "metric metric";
+    grid-template-areas:"greeting greeting" "metric mark";
   }
   .delta-bento-hero-value { justify-self:start; max-width:none; text-align:left }
 }
