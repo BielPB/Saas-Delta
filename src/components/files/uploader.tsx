@@ -18,9 +18,24 @@ const ACCEPT: Record<string, string> = {
 };
 
 type Category = "raw" | "edited_video" | "cover" | "image" | "carousel" | "script" | "document" | "approved" | "brand";
+export interface SavedSlide { id: string; name: string; size: number | null; thumbnail: string | null }
+
 interface Item {
-  key: string; file: File; progress: number; status: "checking" | "duplicate" | "uploading" | "paused" | "done" | "error";
+  key: string; name: string; size: number | null; file?: File; thumbnail?: string | null; progress: number; status: "checking" | "duplicate" | "uploading" | "paused" | "done" | "error";
   error?: string; upload?: tus.Upload; assetId?: string; duplicateOf?: { id: string; name: string };
+}
+
+function SlideThumbnail({ item }: { item: Item }) {
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (!item.file || !image.current || !item.file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(item.file);
+    image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [item.file]);
+  if (!item.file && !item.thumbnail) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- Local object URLs and private thumbnails.
+  return <img ref={image} src={item.thumbnail ?? undefined} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} className="size-10 shrink-0 rounded object-contain" />;
 }
 
 async function probe(file: File): Promise<{ width?: number; height?: number; duration?: number }> {
@@ -53,7 +68,7 @@ async function probe(file: File): Promise<{ width?: number; height?: number; dur
  * Resumable upload (TUS) straight to Supabase Storage with the user's JWT.
  * Interrupted uploads resume from the last 6 MB chunk (tus fingerprint).
  */
-export function Uploader({ workspaceId, clientId, serviceId, category, accept = "any", multiple, onUploaded, onBusyChange, compact }: {
+export function Uploader({ workspaceId, clientId, serviceId, category, accept = "any", multiple, onUploaded, onBusyChange, initialSlides, compact }: {
   workspaceId: string;
   clientId: string | null;
   serviceId?: string | null;
@@ -62,9 +77,13 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
   multiple?: boolean;
   onUploaded: (assetIds: string[]) => void;
   onBusyChange?: (busy: boolean) => void;
+  initialSlides?: SavedSlide[];
   compact?: boolean;
 }) {
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() => (initialSlides ?? []).map(slide => ({
+    key: slide.id, assetId: slide.id, name: slide.name, size: slide.size, thumbnail: slide.thumbnail, status: "done", progress: 100,
+  })));
+  const [selectionError, setSelectionError] = useState("");
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const done = useRef<string[]>([]);
@@ -77,24 +96,26 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
     const ids = [...new Set(items.flatMap(x => x.assetId ? [x.assetId] : []))];
     if (ids.join() === done.current.join()) return;
     done.current = ids;
-    if (ids.length) onUploaded(ids);
+    onUploaded(ids);
   }, [items, onUploaded, onBusyChange]);
 
   const start = useCallback(async (item: Item) => {
+    if (!item.file) return;
+    const file = item.file;
     const sb = getBrowserClient();
     const { data } = await sb.auth.getSession();
     const token = data.session?.access_token;
     if (!token) { patch(item.key, { status: "error", error: "Sessão expirada. Entre novamente." }); return; }
-    const meta = await probe(item.file);
-    const objectName = storagePath(workspaceId, clientId, crypto.randomUUID(), item.file.name);
-    const upload = new tus.Upload(item.file, {
+    const meta = await probe(file);
+    const objectName = storagePath(workspaceId, clientId, crypto.randomUUID(), file.name);
+    const upload = new tus.Upload(file, {
       endpoint: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/upload/resumable`,
       retryDelays: [0, 2000, 5000, 10000, 20000, 30000],
       headers: { authorization: `Bearer ${token}`, "x-upsert": "false" },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
       chunkSize: 6 * 1024 * 1024, // Supabase requires exactly 6 MB chunks
-      metadata: { bucketName: "workspace-files", objectName, contentType: item.file.type || "application/octet-stream", cacheControl: "3600" },
+      metadata: { bucketName: "workspace-files", objectName, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
       onProgress: (sent, total) => patch(item.key, { progress: Math.round((sent / total) * 100), status: "uploading" }),
       onError: (err) => {
         const msg = /413|too large/i.test(String(err)) ? "Arquivo maior que o limite do armazenamento." :
@@ -103,7 +124,7 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
       },
       onSuccess: async () => {
         const r = await registerAsset({
-          path: objectName, name: item.file.name, mime: item.file.type || "application/octet-stream", size: item.file.size,
+          path: objectName, name: file.name, mime: file.type || "application/octet-stream", size: file.size,
           client_id: clientId, service_id: serviceId ?? null, category,
           width: meta.width ?? null, height: meta.height ?? null, duration: meta.duration ?? null,
         });
@@ -119,9 +140,14 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
   }, [workspaceId, clientId, serviceId, category]);
 
   const addFiles = async (files: FileList | File[]) => {
-    const list = Array.from(files).slice(0, multiple ? 30 : 1);
+    if (category === "carousel" && items.length + files.length > 60) {
+      setSelectionError("O carrossel comporta até 60 fotos. Selecione menos arquivos.");
+      return;
+    }
+    setSelectionError("");
+    const list = Array.from(files).slice(0, category === "carousel" ? 60 : multiple ? 30 : 1);
     const allowed = ACCEPT[accept].split(",");
-    const batch = list.map(file => ({key:crypto.randomUUID(), file, progress:0, status:"checking" as const}));
+    const batch = list.map(file => ({key:crypto.randomUUID(), name:file.name, size:file.size, file, progress:0, status:"checking" as const}));
     setItems(xs => [...xs, ...batch]);
     for (const item of batch) {
       const { file, key } = item;
@@ -139,6 +165,16 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
     }
   };
 
+  function moveSlide(index: number, offset: number) {
+    setItems(current => {
+      const next = [...current];
+      const target = index + offset;
+      if (!next[index] || !next[target]) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
   return (
     <div className="space-y-2">
       <div
@@ -153,24 +189,31 @@ export function Uploader({ workspaceId, clientId, serviceId, category, accept = 
           <button type="button" className="font-medium underline underline-offset-4" onClick={() => input.current?.click()}>selecione</button>
         </p>
         <p className="mt-1 text-xs text-muted">Até {bytes(MAX_UPLOAD_BYTES)} por arquivo. Maior que isso: use um link do Google Drive.</p>
-        <input ref={input} type="file" hidden accept={ACCEPT[accept]} multiple={multiple} onChange={(e) => e.target.files && addFiles(e.target.files)} />
+        <input ref={input} type="file" hidden accept={ACCEPT[accept]} multiple={multiple} onChange={e => { if (e.target.files) void addFiles(Array.from(e.target.files)); e.target.value = ""; }} />
       </div>
+      {selectionError && <p role="alert" className="text-xs text-[var(--tone-danger-fg)]">{selectionError}</p>}
       {items.length > 0 && (
         <ul className="space-y-1.5" aria-live="polite">
           {items.map((it, index) => (
             <li key={it.key} className="rounded-md border border-border px-3 py-2">
-              <div className="flex items-center gap-2 text-[13px]">
-                <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal" title={it.file.name}>{it.file.name}</span>
-                <span className="tabular shrink-0 text-xs text-muted">{bytes(it.file.size)}</span>
-                {category === "carousel" && index > 0 && <Button size="icon-sm" variant="ghost" aria-label={`Mover foto ${index + 1} para cima`} onClick={() => setItems(xs => {
-                  const next = [...xs]; [next[index-1],next[index]] = [next[index],next[index-1]]; return next;
-                })}>↑</Button>}
+              <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                {category === "carousel" && <SlideThumbnail item={it} />}
+                <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal" title={it.name}>
+                  {category === "carousel" && <span className="mr-2 font-semibold">{index === 0 ? "1 · Capa" : index + 1}</span>}
+                  {it.name}
+                </span>
+                {it.size !== null && <span className="tabular shrink-0 text-xs text-muted">{bytes(it.size)}</span>}
+                {category === "carousel" && <>
+                  <Button size="icon-sm" variant="ghost" disabled={index === 0} aria-label={`Mover foto ${index + 1} para cima`} onClick={() => moveSlide(index, -1)}>↑</Button>
+                  <Button size="icon-sm" variant="ghost" disabled={index === items.length - 1} aria-label={`Mover foto ${index + 1} para baixo`} onClick={() => moveSlide(index, 1)}>↓</Button>
+                </>}
                 {it.status === "uploading" && <Button size="icon-sm" variant="ghost" aria-label="Pausar" onClick={() => { it.upload?.abort(); patch(it.key, { status: "paused" }); }}><Pause /></Button>}
                 {(it.status === "paused" || (it.status === "error" && it.upload)) && <Button size="icon-sm" variant="ghost" aria-label="Retomar" onClick={() => { it.upload?.start(); patch(it.key, { status: "uploading", error: undefined }); }}><Play /></Button>}
+                {it.status === "done" && category === "carousel" && <Button size="icon-sm" variant="ghost" aria-label={`Retirar ${it.name} do carrossel`} onClick={() => setItems(xs => xs.filter(x => x.key !== it.key))}><X /></Button>}
                 {it.status !== "done" && <Button size="icon-sm" variant="ghost" aria-label="Cancelar envio" onClick={() => { it.upload?.abort(true); setItems((xs) => xs.filter((x) => x.key !== it.key)); }}><X /></Button>}
               </div>
               {(it.status === "uploading" || it.status === "paused" || it.status === "done") && (
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={it.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Envio de ${it.file.name}`}>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={it.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Envio de ${it.name}`}>
                   <div className={cn("h-full transition-[width]", it.status === "done" ? "bg-accent" : "bg-fg/70")} style={{ width: `${it.progress}%` }} />
                 </div>
               )}

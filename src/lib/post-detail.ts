@@ -1,3 +1,4 @@
+import { driveSlideImage } from "@/lib/media-link";
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { assetSelect, contentSelect, postBlockers, signPaths, type ContentRow, type DeliverableRow, type MemberRow } from "@/lib/data";
@@ -52,7 +53,7 @@ export async function loadPostDetail(ws: string, id: string, members: Map<string
     versions: d.deliverable_versions.length, current: d.deliverable_versions[0]?.version_number ?? 0,
     canUpload: can.manage || isPerson || d.assignee_id === me || taskRows.some((t) => t.deliverable_id === d.id && t.assignee_id === me && !["done", "cancelled"].includes(t.status)),
     previousSlides: d.kind === "carousel" ? [...(d.deliverable_versions.find(v => v.id === d.current_version_id)?.deliverable_version_assets ?? [])]
-      .sort((a,b) => a.position-b.position).map(a => a.file_assets.id) : [],
+      .sort((a,b) => a.position-b.position).map(({ file_assets }) => ({ id: file_assets.id, name: file_assets.name, size: file_assets.size_bytes, thumbnail: file_assets.provider === "drive" ? driveSlideImage(file_assets.drive_file_id, 120) ?? null : urls.get(file_assets.thumbnail_path ?? file_assets.preview_path ?? "") ?? null })) : [],
     lastText: d.deliverable_versions[0]?.text_content ?? null,
   }));
   const missing = deliverables.filter((d) => d.required && !d.current_version_id).map((d) => d.title);

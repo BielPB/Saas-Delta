@@ -8,7 +8,7 @@ import { Dialog, Menu, MenuItem, useToast } from "@/components/ui/overlay";
 import { Panel } from "@/components/ui/primitives";
 import { VersionBadge } from "@/components/content/badges";
 import { PublicationDialog } from "@/components/content/publication-dialog";
-import { Uploader } from "@/components/files/uploader";
+import { Uploader, type SavedSlide } from "@/components/files/uploader";
 import { channels, deliverableKind, textKinds, type ApprovalStatus, type DeliverableKind, type PublicationStatus, type VersionStatus } from "@/lib/domain";
 import { toLocalInput } from "@/lib/format";
 import { parseMediaLink } from "@/lib/media-link";
@@ -71,7 +71,7 @@ export function ContentActions({ content, can, clientId }: {
   );
 }
 
-export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null; previousSlides?: string[] }
+export interface DeliverableItem { id: string; kind: DeliverableKind; title: string; approval: VersionStatus; required: boolean; clientFacing: boolean; versions: number; current: number; canUpload: boolean; lastText: string | null; previousSlides?: SavedSlide[] }
 
 export function DeliverablesManager({ contentId, workspaceId, clientId, serviceId, deliverables, canInvalidate, bare }: {
   contentId: string; workspaceId: string; clientId: string; serviceId: string | null; deliverables: DeliverableItem[]; canInvalidate: boolean; me: string;
@@ -130,19 +130,19 @@ function VersionDialog({ item, contentId, workspaceId, clientId, serviceId, onCl
   const [text, setText] = useState(item.lastText ?? "");
   const [url, setUrl] = useState("");
   const [reason, setReason] = useState("");
-  const [keepSlides, setKeepSlides] = useState(true);
+  const originalIds = item.previousSlides?.map(slide => slide.id) ?? [];
   const [uploadBusy, setUploadBusy] = useState(false);
-  const [assets, setAssets] = useState<string[]>([]);
+  const [assets, setAssets] = useState<string[]>(originalIds);
   const { pending, run } = useRun();
   const needsReason = item.approval === "approved";
   const category = item.kind === "raw_footage" ? "raw" : item.kind === "video" ? "edited_video" : item.kind === "cover" ? "cover" : item.kind === "carousel" ? "carousel" : item.kind === "image" ? "image" : "document";
-  const ready = isText ? text.trim().length > 0 : assets.length > 0 || /^https:\/\//.test(url);
+  const ready = isText ? text.trim().length > 0 : (assets.length > 0 && assets.join() !== originalIds.join()) || /^https:\/\//.test(url);
   return (
     <Dialog open onClose={onClose} size="lg" title={`${item.versions ? "Nova versão" : "Enviar"}: ${item.title}`}
       description={item.versions ? `Será a V${item.current + 1}. A V${item.current} fica preservada no histórico.` : undefined}
       footer={<><Button onClick={onClose}>Cancelar</Button>
         <Button variant="primary" disabled={pending || uploadBusy || !ready || (needsReason && reason.trim().length < 3)}
-          onClick={() => run(() => addVersion({ deliverable: item.id, content: contentId, text: isText ? text : null, assets: keepSlides && assets.length ? [...new Set([...(item.previousSlides ?? []), ...assets])] : assets, url: url || null, reason: reason || null }), onClose)}>
+          onClick={() => run(() => addVersion({ deliverable: item.id, content: contentId, text: isText ? text : null, assets, url: url || null, reason: reason || null }), onClose)}>
           Salvar versão</Button></>}>
       <div className="space-y-4">
         {isText ? (
@@ -152,16 +152,12 @@ function VersionDialog({ item, contentId, workspaceId, clientId, serviceId, onCl
           </label>
         ) : (
           <>
-            {Boolean(item.previousSlides?.length) && <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={keepSlides} onChange={e => setKeepSlides(e.target.checked)} />
-              Manter os {item.previousSlides!.length} slides atuais antes das novas fotos
-            </label>}
-            <Uploader workspaceId={workspaceId} clientId={clientId} serviceId={serviceId} category={category as never}
+            <Uploader initialSlides={item.previousSlides} workspaceId={workspaceId} clientId={clientId} serviceId={serviceId} category={category as never}
               accept={item.kind === "raw_footage" || item.kind === "video" ? "video" : item.kind === "cover" || item.kind === "image" || item.kind === "carousel" ? "image" : "any"}
-              multiple={["carousel", "image", "raw_footage"].includes(item.kind)} onBusyChange={setUploadBusy} onUploaded={ids => setAssets([...new Set(ids)])} />
+              multiple={["carousel", "image", "raw_footage"].includes(item.kind)} onBusyChange={setUploadBusy} onUploaded={setAssets} />
             {["carousel", "image", "raw_footage"].includes(item.kind) && (
               <p className="text-xs text-muted">
-                {assets.length > 0 ? `${assets.length} arquivo(s) nesta versão, na ordem de envio. ` : ""}
+                {assets.length > 0 ? `${assets.length} arquivo(s) nesta versão, na ordem exibida. ` : ""}
                 Pode enviar vários arquivos: todos entram na mesma versão e o cliente vê e avalia o conjunto.
               </p>
             )}
