@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { fail, type ActionResult } from "@/lib/errors";
+import { fail, friendlyError, type ActionResult } from "@/lib/errors";
 import { isUuid } from "@/lib/utils";
 
 const optional = z.string().trim().max(500).optional().transform((v) => (v ? v : null));
@@ -62,7 +62,14 @@ export async function deleteClient(id: string): Promise<ActionResult> {
   if (!isUuid(id) || !ctx.can("clients.manage")) return fail("Sem permissão para excluir este cliente.");
   const sb = await createClient();
   const { error } = await sb.rpc("delete_client", { p_ws: ctx.workspace.id, p_client: id });
-  if (error) return fail(error);
+  if (error) {
+    const reference = crypto.randomUUID().slice(0, 8);
+    console.error("delete_client", { reference, code: error.code, message: error.message });
+    if (error.code === "PGRST202") {
+      return fail("O Supabase não encontrou a função de excluir clientes. Peça à administração para verificar a migração de exclusão de clientes e o cache da API.");
+    }
+    return fail(`${friendlyError(error)} Referência: ${reference}.`);
+  }
   revalidatePath("/app", "layout");
   return { ok: true, message: "Cliente excluído." };
 }
