@@ -11,6 +11,35 @@ interface Artwork {
 }
 const escapeXml = (s: string) => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
+async function cardText(value: string, bold: boolean, color: string, maxWidth: number) {
+  const weight = bold ? "Bold" : "Regular";
+  const fontfile = bold
+    ? path.join(process.cwd(), "node_modules/geist/dist/fonts/geist-sans/Geist-Bold.ttf")
+    : path.join(process.cwd(), "node_modules/geist/dist/fonts/geist-sans/Geist-Regular.ttf");
+  return sharp({ text: {
+    text: `<span foreground="${color}">${escapeXml(value)}</span>`,
+    font: `Geist ${weight} ${bold ? 65 : 30}`, fontfile, dpi: 72, rgba: true,
+  } }).resize({ width: maxWidth, withoutEnlargement: true }).png().toBuffer();
+}
+
+// Only add a neutral backing when the visible ink blends into the brand color.
+async function readableLogo(logo: Buffer, background: string) {
+  const sample = await sharp(logo).resize(48, 48, {fit: "inside"}).toColourspace("srgb").ensureAlpha().raw().toBuffer();
+  const linear = (n: number) => n <= 10 ? n / 3294.6 : ((n / 255 + 0.055) / 1.055) ** 2.4;
+  const luminance = (r: number, g: number, b: number) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const bg = luminance(parseInt(background.slice(1,3),16), parseInt(background.slice(3,5),16), parseInt(background.slice(5,7),16));
+  let total = 0, visible = 0, dark = 0;
+  for (let i = 0; i < sample.length; i += 4) {
+    const ink = luminance(sample[i], sample[i+1], sample[i+2]);
+    const alpha = sample[i+3] / 255;
+    total += alpha;
+    if ((Math.max(bg, ink) + 0.05) / (Math.min(bg, ink) + 0.05) >= 3) visible += alpha;
+    if (ink < 0.18) dark += alpha;
+  }
+  if (visible >= total / 2) return logo;
+  return sharp(logo).flatten({background: dark >= total / 2 ? "#ffffff" : "#171717"}).png().toBuffer();
+}
+
 export async function GET(_: Request, { params }: { params: Promise<{token: string}> }) {
   const { token } = await params;
   if (!TOKEN_RE.test(token)) return new Response(null, {status:404});
@@ -53,9 +82,14 @@ export async function GET(_: Request, { params }: { params: Promise<{token: stri
   const subtitle = art ? [art.client.slice(0,43),month].filter(Boolean).join(" · ") : "Ninne CRM";
   const heading = art?.video ? "Vídeos revisados" : "Conteúdos para aprovação";
   const { background, foreground } = approvalCardColors(brandColor);
-  const svg = Buffer.from(`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="${foreground}" stroke-opacity=".12"/></pattern></defs><rect width="1200" height="630" fill="${background}"/><rect width="1200" height="410" fill="url(#grid)"/><rect y="410" width="1200" height="220" fill="${background}"/><circle cx="62" cy="466" r="7" fill="${foreground}"/><text x="85" y="478" font-family="sans-serif" font-size="30" fill="${foreground}">${escapeXml(subtitle)}</text><text x="52" y="568" font-family="sans-serif" font-weight="bold" font-size="65" fill="${foreground}">${heading}</text></svg>`);
-  const logo = companyLogo ?? await sharp(path.join(process.cwd(),"public/brand/ninne-navbar.webp")).resize({height:cover ? 55 : 215}).png().toBuffer();
+  const svg = Buffer.from(`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="${foreground}" stroke-opacity=".12"/></pattern></defs><rect width="1200" height="630" fill="${background}"/><rect width="1200" height="410" fill="url(#grid)"/><rect y="410" width="1200" height="220" fill="${background}"/><circle cx="62" cy="466" r="7" fill="${foreground}"/></svg>`);
+  const sourceLogo = companyLogo ?? await sharp(path.join(process.cwd(),"public/brand/ninne-navbar.webp")).resize({height:cover ? 55 : 215}).png().toBuffer();
+  const [logo, label, title] = await Promise.all([
+    readableLogo(sourceLogo, background),
+    cardText(subtitle || "Ninne CRM", false, foreground, cover ? 815 : 1060),
+    cardText(heading, true, foreground, 1096),
+  ]);
   const layers = cover ? [{input:cover,top:0,left:0},{input:logo,top:companyLogo ? 426 : 451,left:companyLogo ? 928 : 1090}] : [{input:logo,top:95,left:companyLogo ? 330 : 466}];
-  const jpeg = await sharp(svg).composite(layers).jpeg({quality:82}).toBuffer();
+  const jpeg = await sharp(svg).composite([...layers, {input:label,left:85,top:448}, {input:title,left:52,top:513}]).jpeg({quality:90, chromaSubsampling:"4:4:4"}).toBuffer();
   return new Response(new Uint8Array(jpeg), {headers:{"Content-Type":"image/jpeg","Cache-Control":"private, no-store","X-Robots-Tag":"noindex"}});
 }
