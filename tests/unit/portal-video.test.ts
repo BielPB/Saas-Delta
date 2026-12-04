@@ -20,7 +20,7 @@ function batch() {
 function get(request = new Request(url)) {
   return GET(request, { params: Promise.resolve({ token, version: "v1" }) });
 }
-afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("serializes internal playback references without video sources", () => {
   const data = batch();
@@ -68,4 +68,22 @@ it("keeps legacy Drive links behind the session and rejects a provider login pag
   expect(response.status).toBe(502);
   expect(await response.text()).toBe("");
   expect(["www.googleapis.com", "drive.usercontent.google.com"]).toContain(new URL(fetcher.mock.calls[0][0]).hostname);
+});
+
+it("plays a shared Drive file after an unavailable preview and a Google media redirect", async () => {
+  session.mockResolvedValue("session");
+  rpc.mockResolvedValue({ data: batch() });
+  sign.mockResolvedValue({ data: null });
+  vi.stubEnv("GOOGLE_API_KEY", "");
+  vi.stubEnv("NEXT_PUBLIC_GOOGLE_API_KEY", "");
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302,
+    headers: { location: "https://media.googleusercontent.com/clip" } }))
+    .mockResolvedValueOnce(new Response("abc", { status: 206, headers: {
+      "content-type": "video/mp4", "content-range": "bytes 0-2/30",
+    } }));
+  vi.stubGlobal("fetch", fetcher);
+  const response = await get(new Request(url, { headers: { range: "bytes=0-2" } }));
+  expect(response.status).toBe(206);
+  expect(fetcher.mock.calls[1][1].headers.Range).toBe("bytes=0-2");
+  expect(await response.text()).toBe("abc");
 });
