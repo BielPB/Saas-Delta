@@ -1,9 +1,8 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { sendRecoveryEmail } from "@/lib/password-recovery";
 import { createClient } from "@/lib/supabase/server";
-import { publicEnv } from "@/lib/env";
 import { appOrigin } from "@/lib/origin";
 import { fail, type ActionResult } from "@/lib/errors";
 
@@ -57,15 +56,7 @@ export async function signUp(_: ActionResult | null, form: FormData): Promise<Ac
 export async function requestReset(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = email.safeParse(form.get("email"));
   if (!parsed.success) return fail("Informe um e-mail válido.", { email: "Informe um e-mail válido." });
-  // Implicit flow on purpose: a PKCE link only works in the same browser that asked for it
-  // (the code verifier lives in a cookie there), so opening the e-mail on the phone failed
-  // with "link expirado ou já usado". The implicit link carries the session itself and
-  // lands on /auth/concluir (or /auth/confirmar when the template uses the token hash).
-  const env = publicEnv();
-  const sb = createPlainClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
-    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { error } = await sb.auth.resetPasswordForEmail(parsed.data, { redirectTo: `${await origin()}/auth/callback?next=/redefinir-senha` });
+  const { error } = await sendRecoveryEmail(parsed.data);
   if (error && (error.status === 429 || error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit")) {
     return fail("Muitos pedidos seguidos. Aguarde alguns minutos e use o e-mail mais recente.");
   }

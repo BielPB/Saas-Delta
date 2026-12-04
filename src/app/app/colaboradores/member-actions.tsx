@@ -5,7 +5,7 @@ import { Copy, KeyRound, Link2, Loader2, MessageCircle, MoreHorizontal, Trash2, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { Dialog, Menu, MenuItem, useToast } from "@/components/ui/overlay";
-import { generateAccess, inviteLink, inviteMember, removeMember, setMemberTarget, setRoles, setStatus } from "./actions";
+import { generateAccess, inviteLink, inviteMember, removeMember, sendMemberPasswordReset, setMemberTarget, setRoles, setStatus } from "./actions";
 
 type Role = { key: string; name: string; description: string };
 
@@ -75,7 +75,7 @@ export function InviteButton({ roles, canGrantOwner, workspaceName }: { roles: R
   );
 }
 
-export function MemberRowActions({ member, roles, canGrantOwner, workspaceName }: { member: { id: string; name: string; roles: string[]; status: string }; roles: Role[]; canGrantOwner: boolean; workspaceName: string }) {
+export function MemberRowActions({ self, member, roles, canGrantOwner, workspaceName }: { self: boolean; member: { id: string; name: string; roles: string[]; status: string }; roles: Role[]; canGrantOwner: boolean; workspaceName: string }) {
   const [edit, setEdit] = useState(false);
   const [sel, setSel] = useState(new Set(member.roles));
   const [access, setAccess] = useState<"confirm" | { email: string; password: string } | null>(null);
@@ -105,12 +105,22 @@ export function MemberRowActions({ member, roles, canGrantOwner, workspaceName }
       <Menu label={`Ações para ${member.name}`} trigger={(p) => <Button size="icon-sm" variant="ghost" {...p}><MoreHorizontal /></Button>}>
         {(close) => (
           <>
+            {canGrantOwner && !invited && <MenuItem disabled={pending} onSelect={() => {
+              close();
+              start(async () => {
+                const result = await sendMemberPasswordReset(member.id);
+                if (result.ok) toast.success(result.message ?? "E-mail enviado.");
+                else toast.error(result.error);
+              });
+            }}><KeyRound /> Enviar redefinição de senha por e-mail</MenuItem>}
+            {!self && <>
             {invited && <MenuItem onSelect={() => { close(); makeLink(); }}><Link2 /> Link de convite (WhatsApp)</MenuItem>}
             {invited && <MenuItem onSelect={() => { close(); setAccess("confirm"); }}><KeyRound /> Gerar acesso</MenuItem>}
             <MenuItem onSelect={() => { close(); setEdit(true); }}>Alterar funções</MenuItem>
             {member.status === "active" && <MenuItem danger onSelect={() => { close(); run(() => setStatus(member.id, false)); }}>Desativar acesso</MenuItem>}
             {member.status === "disabled" && <MenuItem onSelect={() => { close(); run(() => setStatus(member.id, true)); }}>Reativar</MenuItem>}
             <MenuItem danger onSelect={() => { close(); setRemoving(true); }}><Trash2 /> {invited ? "Cancelar convite" : "Remover da equipe"}</MenuItem>
+            </>}
           </>
         )}
       </Menu>

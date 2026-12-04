@@ -6,6 +6,7 @@ import { getContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env";
+import { sendRecoveryEmail } from "@/lib/password-recovery";
 import { appOrigin } from "@/lib/origin";
 import { fail, type ActionResult } from "@/lib/errors";
 import { isUuid } from "@/lib/utils";
@@ -43,6 +44,24 @@ export async function inviteLink(memberId: string): Promise<ActionResult<InviteL
     .eq("id", memberId).eq("workspace_id", ctx.workspace.id).maybeSingle();
   if (!m || m.status !== "invited" || m.user_id || !m.invited_email) return fail("Este convite já foi aceito ou não existe mais.");
   return makeInviteLink(String(m.invited_email).toLowerCase(), ctx.workspace.name);
+}
+
+export async function sendMemberPasswordReset(memberId: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  if (!ctx.roles.includes("owner")) return fail("Somente proprietários podem enviar a redefinição de senha.");
+  if (!isUuid(memberId)) return fail("Colaborador inválido.");
+  const sb = await createClient();
+  const { data: member, error: lookupError } = await sb.from("workspace_members").select("user_id")
+    .eq("workspace_id", ctx.workspace.id).eq("id", memberId).maybeSingle();
+  if (lookupError) return fail("Não foi possível consultar o colaborador.");
+  if (!member?.user_id) return fail("Colaborador sem conta vinculada a esta agência.");
+  if (!serverEnv().serviceRoleKey) return fail("A consulta ao e-mail de acesso precisa ser configurada no servidor.");
+  const { data, error } = await createAdminClient().auth.admin.getUserById(member.user_id);
+  if (error || !data.user?.email) return fail("Não foi possível consultar o e-mail de acesso do colaborador.");
+  const result = await sendRecoveryEmail(data.user.email);
+  if (result.error?.status === 429) return fail("Muitos pedidos seguidos. Aguarde alguns minutos antes de reenviar.");
+  if (result.error) return fail("Não foi possível enviar o e-mail de redefinição. Verifique o serviço de e-mail da agência.");
+  return { ok: true, message: "Link de redefinição enviado ao e-mail cadastrado do colaborador." };
 }
 
 async function findAuthUser(email: string) {
