@@ -13,8 +13,9 @@ export const maxDuration = 60; // calendar sync of several people
 
 export async function GET(request: NextRequest) {
   const secret = serverEnv().cronSecret;
-  const got = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  if (!secret || got.length !== secret.length || !timingSafeEqual(Buffer.from(got), Buffer.from(secret))) {
+  const got = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  if (!secret || got.length !== expected.length || !timingSafeEqual(got, expected)) {
     return new NextResponse("unauthorized", { status: 401 });
   }
   const admin = createAdminClient();

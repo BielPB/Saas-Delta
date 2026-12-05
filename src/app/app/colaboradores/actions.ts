@@ -1,5 +1,4 @@
 "use server";
-import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
@@ -13,15 +12,19 @@ import { isUuid } from "@/lib/utils";
 
 const invite = z.object({ email: z.string().trim().toLowerCase().email("E-mail inválido."), roles: z.array(z.string().regex(/^[a-z0-9_]{2,40}$/)).min(1, "Escolha ao menos uma função.") });
 
-type InviteLink = { email: string; url: string | null };
+async function emailInvitation(email: string): Promise<ActionResult> {
+  if (!serverEnv().serviceRoleKey) return fail("Convite registrado. Configure o serviço de envio ou peça à pessoa para criar conta com o e-mail convidado.");
+  const { error } = await createAdminClient().auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${await appOrigin()}/auth/callback?next=/redefinir-senha`,
+  });
+  if (error?.code === "email_exists" || error?.code === "user_already_exists") {
+    return { ok: true, message: "Convite registrado. A pessoa pode entrar com a conta existente." };
+  }
+  if (error) return fail("Convite registrado. O envio do e-mail falhou. Use Reenviar convite no menu da pessoa.");
+  return { ok: true, message: "Convite enviado ao e-mail da pessoa." };
+}
 
-/**
- * Invites are sent by WhatsApp, not e-mail: Supabase's built-in e-mail links are spent by whoever
- * opens them first (scanners, previews) and its templates can't be changed without custom SMTP.
- * The manager gets a one-time link to /auth/confirmar, which spends the token only when the
- * person clicks the button. url is null when the person already has an account in use.
- */
-export async function inviteMember(input: { email: string; roles: string[] }): Promise<ActionResult<InviteLink>> {
+export async function inviteMember(input: { email: string; roles: string[] }): Promise<ActionResult> {
   const ctx = await getContext();
   const parsed = invite.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
@@ -29,21 +32,17 @@ export async function inviteMember(input: { email: string; roles: string[] }): P
   const { error } = await sb.rpc("invite_member", { p_ws: ctx.workspace.id, p_email: parsed.data.email, p_role_keys: parsed.data.roles });
   if (error) return fail(error);
   revalidatePath("/app/colaboradores");
-  if (!serverEnv().serviceRoleKey) return { ok: true, message: "Convite registrado. A pessoa entra no workspace ao criar conta com este e-mail.", data: { email: parsed.data.email, url: null } };
-  return makeInviteLink(parsed.data.email, ctx.workspace.name);
+  return emailInvitation(parsed.data.email);
 }
 
-/** "Link de convite (WhatsApp)" again for someone still marked as invited (a new link cancels the old one). */
-export async function inviteLink(memberId: string): Promise<ActionResult<InviteLink>> {
+export async function resendInvite(memberId: string): Promise<ActionResult> {
   const ctx = await getContext();
-  if (!ctx.can("members.manage")) return fail("Você não tem permissão para gerenciar a equipe.");
-  if (!isUuid(memberId)) return fail("Convite inválido.");
-  if (!serverEnv().serviceRoleKey) return fail("Chave de administrador do Supabase não configurada no servidor.");
+  if (!ctx.can("members.manage") || !isUuid(memberId)) return fail("Convite indisponível.");
   const sb = await createClient();
-  const { data: m } = await sb.from("workspace_members").select("status, user_id, invited_email")
-    .eq("id", memberId).eq("workspace_id", ctx.workspace.id).maybeSingle();
-  if (!m || m.status !== "invited" || m.user_id || !m.invited_email) return fail("Este convite já foi aceito ou não existe mais.");
-  return makeInviteLink(String(m.invited_email).toLowerCase(), ctx.workspace.name);
+  const { data: member } = await sb.from("workspace_members").select("invited_email")
+    .eq("id", memberId).eq("workspace_id", ctx.workspace.id).eq("status", "invited").is("user_id", null).maybeSingle();
+  if (!member?.invited_email) return fail("Este convite já foi aceito ou não existe mais.");
+  return emailInvitation(member.invited_email);
 }
 
 export async function sendMemberPasswordReset(memberId: string): Promise<ActionResult> {
@@ -62,77 +61,6 @@ export async function sendMemberPasswordReset(memberId: string): Promise<ActionR
   if (result.error?.status === 429) return fail("Muitos pedidos seguidos. Aguarde alguns minutos antes de reenviar.");
   if (result.error) return fail("Não foi possível enviar o e-mail de redefinição. Verifique o serviço de e-mail da agência.");
   return { ok: true, message: "Link de redefinição enviado ao e-mail cadastrado do colaborador." };
-}
-
-async function findAuthUser(email: string) {
-  const admin = createAdminClient();
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) return { error: true as const };
-    const u = data.users.find((x) => x.email?.toLowerCase() === email);
-    if (u) return { user: u };
-    if (data.users.length < 1000) break;
-  }
-  return { user: null };
-}
-
-/** New people get an "invite" link; accounts that exist but never signed in get a "recovery" one. Both end on "Definir nova senha". */
-async function makeInviteLink(email: string, workspaceName: string): Promise<ActionResult<InviteLink>> {
-  const found = await findAuthUser(email);
-  if ("error" in found) return fail("Convite registrado, mas não foi possível gerar o link agora. Use “Link de convite” no menu … da pessoa.");
-  if (found.user?.last_sign_in_at) {
-    return { ok: true, message: "Esta pessoa já tem conta: ela verá o workspace no próximo login.", data: { email, url: null } };
-  }
-  const origin = await appOrigin();
-  const type = found.user ? "recovery" : "invite";
-  const { data, error } = await createAdminClient().auth.admin.generateLink(
-    type === "invite"
-      ? { type, email, options: { redirectTo: `${origin}/redefinir-senha`, data: { invited_to: workspaceName } } }
-      : { type, email, options: { redirectTo: `${origin}/redefinir-senha` } });
-  const token = data?.properties?.hashed_token;
-  if (error || !token) return fail("Convite registrado, mas não foi possível gerar o link agora. Use “Link de convite” no menu … da pessoa.");
-  return { ok: true, message: "Link de convite pronto.", data: { email, url: `${origin}/auth/confirmar?token_hash=${encodeURIComponent(token)}&type=${type}` } };
-}
-
-/** Readable temporary password, e.g. "k7m3-p9x2-h4tq" (no 0/o/1/l/i to avoid typos). */
-function tempPassword() {
-  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => abc[randomInt(abc.length)]).join("")).join("-");
-}
-
-/**
- * "Gerar acesso": while e-mail is not configured, the manager creates the invited person's login
- * with a temporary password and sends it by WhatsApp. On first sign-in the invite is accepted
- * (accept_pending_invites). Never touches an account that has already signed in: that would let
- * a manager take over someone's real account.
- */
-export async function generateAccess(memberId: string): Promise<ActionResult<{ email: string; password: string }>> {
-  const ctx = await getContext();
-  if (!ctx.can("members.manage")) return fail("Você não tem permissão para gerenciar a equipe.");
-  if (!isUuid(memberId)) return fail("Convite inválido.");
-  if (!serverEnv().serviceRoleKey) return fail("Chave de administrador do Supabase não configurada no servidor.");
-
-  // The invite is read with the manager's own session (RLS), scoped to this workspace.
-  const sb = await createClient();
-  const { data: m } = await sb.from("workspace_members").select("id, status, user_id, invited_email")
-    .eq("id", memberId).eq("workspace_id", ctx.workspace.id).maybeSingle();
-  if (!m || m.status !== "invited" || m.user_id || !m.invited_email) return fail("Este convite já foi aceito ou não existe mais.");
-  const email = String(m.invited_email).toLowerCase();
-
-  const admin = createAdminClient();
-  const found = await findAuthUser(email);
-  if ("error" in found) return fail("Não foi possível consultar as contas. Tente de novo.");
-  const existing = found.user ?? undefined;
-  if (existing?.last_sign_in_at) {
-    return fail("Esta pessoa já tem conta e já entrou no sistema: ela deve usar a senha dela (ou “Esqueci minha senha”).");
-  }
-
-  const password = tempPassword();
-  const { error } = existing
-    ? await admin.auth.admin.updateUserById(existing.id, { password, email_confirm: true })
-    : await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) return fail("Não foi possível gerar o acesso. Tente de novo.");
-  return { ok: true, message: "Acesso gerado.", data: { email, password } };
 }
 
 export async function setRoles(memberId: string, roles: string[]): Promise<ActionResult> {

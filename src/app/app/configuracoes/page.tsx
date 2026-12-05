@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ProfileForm } from "../conta/forms";
 import { getContext } from "@/lib/auth";
@@ -15,28 +16,34 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const ctx = await getContext();
   const systemBrandAdmin = ctx.user.id === process.env.SYSTEM_BRAND_ADMIN_ID;
   const profilePanel = <Panel title="Meu perfil"><ProfileForm name={ctx.profile.full_name} /></Panel>;
-  if (!ctx.can("workspace.manage") && !ctx.can("roles.manage") && !ctx.can("members.manage")) {
-    return <div className="max-w-3xl"><PageHeader title="Configurações" />{profilePanel}{systemBrandAdmin && <SystemLogoForm />}</div>;
-  }
   const sp = await searchParams;
-  const tab = ["perfil", "agencia", "aprovacao", "funcoes", "templates", "formatos", "seguranca", "armazenamento"].includes(sp.aba ?? "") ? sp.aba! : "agencia";
+  const permissions: Record<string, boolean> = {
+    agencia: ctx.can("workspace.manage") || systemBrandAdmin, perfil: true,
+    aprovacao: ctx.can("workspace.manage"), funcoes: ctx.can("roles.manage"),
+    templates: ctx.can("contents.manage"), formatos: ctx.can("workspace.manage"),
+    seguranca: ctx.can("audit.view"), armazenamento: ctx.can("workspace.manage"),
+  };
+  const tabs = [
+    { key: "agencia", label: "Agência e identidade" }, { key: "perfil", label: "Meu perfil" }, { key: "aprovacao", label: "Aprovações e notificações" },
+    { key: "funcoes", label: "Funções e permissões" }, { key: "templates", label: "Templates de produção" }, { key: "formatos", label: "Formatos" },
+    { key: "seguranca", label: "Segurança e auditoria" }, { key: "armazenamento", label: "Armazenamento" },
+  ].filter(t => permissions[t.key]);
+  const tab = sp.aba ?? tabs[0].key;
+  if (!tabs.some(t => t.key === tab)) notFound();
+  if (tabs.length === 1) return <div className="max-w-3xl"><PageHeader title="Configurações" />{profilePanel}</div>;
   const sb = await createClient();
   const ws = ctx.workspace.id;
 
   const [{ data: w }, { data: s }] = await Promise.all([
     sb.from("workspaces").select("name, slug, brand_color, timezone, logo_path, plan").eq("id", ws).single(),
-    sb.from("workspace_settings").select("*").eq("workspace_id", ws).single(),
+    tab === "aprovacao" ? sb.from("workspace_settings").select("*").eq("workspace_id", ws).single() : { data: null },
   ]);
   const logo = w?.logo_path ? (await signPaths([w.logo_path])).get(w.logo_path) ?? null : null;
 
   return (
     <div className="max-w-6xl">
       <PageHeader title="Configurações" description={`${w?.name} · ${w?.slug} · plano ${w?.plan}`} />
-      <LinkTabs active={tab} base="/app/configuracoes" tabs={[
-        { key: "agencia", label: "Agência e identidade" }, { key: "perfil", label: "Meu perfil" }, { key: "aprovacao", label: "Aprovações e notificações" },
-        { key: "funcoes", label: "Funções e permissões" }, { key: "templates", label: "Templates de produção" }, { key: "formatos", label: "Formatos" },
-        { key: "seguranca", label: "Segurança e auditoria" }, { key: "armazenamento", label: "Armazenamento" },
-      ]} />
+      <LinkTabs active={tab} base="/app/configuracoes" tabs={tabs} />
       {tab === "perfil" && profilePanel}
       {tab === "agencia" && systemBrandAdmin && <SystemLogoForm />}
       {tab === "agencia" && <Panel><AgencyForm workspaceId={ws} canEdit={ctx.can("workspace.manage")} initial={{ name: w!.name, brand_color: w!.brand_color, timezone: w!.timezone, logo_path: w!.logo_path, logoUrl: logo }} /></Panel>}

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- DADOS DE DEMONSTRAÇÃO — SOMENTE AMBIENTE LOCAL (`supabase db reset`).
--- Nunca aplicar em produção. Cria uma conta demo@deltaflow.local / demo12345.
+-- Nunca aplicar em produção. Cria uma conta demo@deltaflow.local.
 -- Clientes e conteúdos são fictícios e marcados com "[DEMO]".
 -- =============================================================================
 do $$
@@ -9,7 +9,7 @@ begin
   if exists (select 1 from auth.users where email = 'demo@deltaflow.local') then return; end if;
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
   values (v_uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo@deltaflow.local',
-          extensions.crypt('demo12345', extensions.gen_salt('bf')), now(), '{"full_name":"Gestora Demo"}', now(), now());
+          extensions.crypt(encode(extensions.gen_random_bytes(32), 'hex'), extensions.gen_salt('bf')), now(), '{"full_name":"Gestora Demo"}', now(), now());
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   v_ws := public.create_workspace('[DEMO] Agência Delta', 'demo-delta');
   insert into public.clients (workspace_id, name, segment, monthly_target, created_by)

@@ -1,6 +1,5 @@
 import { getContext, sectionPermissions, type Permission } from "@/lib/auth";
-import { googleApiKey, isConfigured } from "@/lib/env";
-import { DriveKeyProvider } from "@/components/content/link-embed";
+import { isConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { clientNav, signPaths } from "@/lib/data";
 import { getSystemLogo } from "@/lib/system-logo";
@@ -65,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       workspace={{ id: ctx.workspace.id, name: ctx.workspace.name }}
       workspaces={ctx.workspaces.map((w) => ({ id: w.id, name: w.name }))}
     >
-      <DriveKeyProvider value={googleApiKey()}>{children}</DriveKeyProvider>
+      {children}
     </Shell>
     </>
   );

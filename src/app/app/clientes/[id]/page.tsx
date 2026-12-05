@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getClientRecord } from "./client-record";
 import { Check, ChevronLeft, ChevronRight, Stamp, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -52,6 +53,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const ym = /^\d{4}-\d{2}$/.test(sp.mes ?? "") ? sp.mes! : monthStart().slice(0, 7);
   const month = `${ym}-01`;
   const canManage = ctx.can("clients.manage");
+  const canViewTab = (key: Tab) => {
+    if (key === "aprovacoes") return ctx.can("approvals.manage");
+    if (key === "configuracoes") return canManage;
+    return true;
+  };
+  if (!canViewTab(tab)) notFound();
   const isGrid = tab === "posts" || tab === "reels" || tab === "stories";
 
   const [{ data: services }, formats, batches] = await Promise.all([
@@ -76,7 +83,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   return (
     <>
       <ToggleGroup active={tab} aria-label="Seções do cliente" className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 mb-4 flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-surface p-1 shadow-sm">
-        {tabs.map((t, i) => (
+        {tabs.filter(t => canViewTab(t.key)).map((t, i) => (
           <span key={t.key} className="flex shrink-0 items-center first:ml-auto last:mr-auto">
             {i === 3 && <span className="mx-2 h-4 w-px bg-border" aria-hidden />}
             <ToggleLink animatePress={false} value={t.key} href={tabHref(t.key)} scroll={false}

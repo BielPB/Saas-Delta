@@ -1,15 +1,9 @@
 "use client";
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ExternalLink, FolderOpen, Play } from "lucide-react";
 import { driveStreamUrl, linkThumbnail, parseMediaLink } from "@/lib/media-link";
 
 const ratioOf = (a: string | null | undefined) => (a === "16:9" ? "16 / 9" : a === "1:1" ? "1 / 1" : a === "4:5" ? "4 / 5" : "9 / 16");
-
-/** Google API key handed down by the server at request time (see googleApiKey in lib/env). */
-const DriveKey = createContext<string>("");
-export function DriveKeyProvider({ value, children }: { value: string; children: ReactNode }) {
-  return <DriveKey.Provider value={value}>{children}</DriveKey.Provider>;
-}
 
 /** Touch screens (phones, tablets). Server render assumes a computer; the phone switches right after loading. */
 const TOUCH = "(pointer: coarse)";
@@ -36,7 +30,6 @@ const useTouch = () => useSyncExternalStore(subscribeTouch, () => window.matchMe
 export function LinkEmbed({ url, aspect, audience = "team", inlineDriveFallback = false }: { inlineDriveFallback?: boolean; url: string; aspect?: string | null; audience?: "team" | "client" }) {
   const link = parseMediaLink(url);
   const touch = useTouch();
-  const ctxKey = useContext(DriveKey);
   const [failed, setFailed] = useState(false);
   const [noThumb, setNoThumb] = useState(false);
   if (!link) return null;
@@ -51,7 +44,7 @@ export function LinkEmbed({ url, aspect, audience = "team", inlineDriveFallback 
     const r = ratioOf(aspect);
     const frame = { aspectRatio: r, maxHeight: "72vh", maxWidth: `calc(72vh * (${r}))` };
     const thumb = linkThumbnail(url);
-    const stream = link.kind === "drive" && !failed ? driveStreamUrl(link.id, ctxKey || process.env.NEXT_PUBLIC_GOOGLE_API_KEY) : null;
+    const stream = link.kind === "drive" && !failed ? driveStreamUrl(link.id, process.env.NEXT_PUBLIC_GOOGLE_API_KEY) : null;
     const driveNote = link.kind === "drive" && (
       <p className="text-xs text-muted">
         {audience === "client" ? "Se o vídeo não carregar, avise a agência para liberar o acesso." : "Não carregou? No Drive, compartilhe como “Qualquer pessoa com o link”."}
